@@ -72,6 +72,8 @@ import {reconnectApp} from './App';
 import applyOnyxUpdatesReliably from './applyOnyxUpdatesReliably';
 import {getDeviceInfoWithID} from './Device';
 import {openOldDotLink} from './Link';
+import {getLength as getPersistedRequestsLength} from './PersistedRequests';
+import {isEmpty as isQueuedOnyxUpdatesEmpty, queueOnyxUpdates} from './QueuedOnyxUpdates';
 import {showReportActionNotification} from './Report';
 import {isAnonymousUser, resendValidateCode as sessionResendValidateCode} from './Session';
 import redirectToSignIn from './SignInRedirect';
@@ -947,7 +949,9 @@ function subscribeToUserEvents(
                 return;
             }
 
-            const onyxUpdatePromise = Onyx.update(pushJSON).then(() => {
+            // A queued write still has optimistic data on screen, so stage the push behind it like a write response
+            const shouldQueueBehindPendingWrites = getPersistedRequestsLength() > 0 || !isQueuedOnyxUpdatesEmpty();
+            const onyxUpdatePromise = (shouldQueueBehindPendingWrites ? queueOnyxUpdates(pushJSON) : Onyx.update(pushJSON)).then(() => {
                 triggerNotifications(pushJSON, currentUserAccountID, currentUserEmail, getTopmostOneTransactionThreadReportID(), formatPhoneNumber, getReportAttributes?.());
             });
 
