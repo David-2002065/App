@@ -21,6 +21,7 @@ import Onyx from 'react-native-onyx';
 
 import {getResetSignInFlowUpdate, signOutFromOldDot} from './HybridApp';
 import notifySearchOfTransactionWrites from './notifySearchOfTransactionWrites';
+import {getLength as getPersistedRequestsLength} from './PersistedRequests';
 import {getCurrentFlushPromise, isEmpty as isQueuedOnyxUpdatesEmpty, queueOnyxUpdates} from './QueuedOnyxUpdates';
 
 // This key needs to be separate from ONYXKEYS.ONYX_UPDATES_FROM_SERVER so that it can be updated without triggering the callback when the server IDs are updated. If that
@@ -350,8 +351,9 @@ function apply<TKey extends OnyxKey>({lastUpdateID, previousUpdateID, type, requ
 
     if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {
         // A catch-up response newer than the staged WRITE updates joins them in the queue, so the deferred flush applies
-        // them in server order instead of rewinding keys the catch-up already moved forward.
-        const shouldQueueBehindStagedWrites = isCatchUpRequest && !isQueuedOnyxUpdatesEmpty() && Number(lastUpdateID) >= lastUpdateIDPendingWriteFlush;
+        // them in server order instead of rewinding keys the catch-up already moved forward. A queued write that hasn't
+        // been answered yet counts too, otherwise the catch-up overwrites its optimistic data.
+        const shouldQueueBehindStagedWrites = isCatchUpRequest && (getPersistedRequestsLength() > 0 || !isQueuedOnyxUpdatesEmpty()) && Number(lastUpdateID) >= lastUpdateIDPendingWriteFlush;
         const shouldQueueUpdates = request.data?.apiRequestType === CONST.API_REQUEST_TYPE.WRITE || shouldQueueBehindStagedWrites;
         const applyPromise = applyHTTPSOnyxUpdates(request, response, Number(lastUpdateID), shouldQueueUpdates).then((appliedResponse) => {
             // Reconnects deliver the server changes this client missed, so they tell Search about them like Pusher would.
