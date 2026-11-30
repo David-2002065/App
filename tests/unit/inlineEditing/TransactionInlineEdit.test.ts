@@ -956,6 +956,18 @@ describe('TransactionInlineEdit', () => {
             expect(updateMoneyRequestDescription).not.toHaveBeenCalled();
         });
 
+        it('rejects a description whose parsed HTML is past the backend limit without saving', () => {
+            // Given a description under the character limit whose links parse into HTML over 1,000 bytes
+            const linkedDescription = 'see https://example.com/x '.repeat(16).trim();
+
+            // When that description is saved from the table
+            const rejection = editTransactionDescriptionInline(translate, buildParams(), linkedDescription);
+
+            // Then it is rejected locally instead of being sent and failing with a generic error
+            expect(rejection).toBe('iou.error.descriptionTooLongAfterFormatting');
+            expect(updateMoneyRequestDescription).not.toHaveBeenCalled();
+        });
+
         it('rejects a description that contains an HTML tag without saving', () => {
             // Given a description that is also past the length limit, so both failures apply at once
             const taggedDescription = `<b>${'a'.repeat(CONST.DESCRIPTION_LIMIT)}</b>`;

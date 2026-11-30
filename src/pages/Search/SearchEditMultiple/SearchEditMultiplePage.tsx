@@ -31,6 +31,7 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import {clearBulkEditDraftTransaction, updateBulkEditDraftTransaction, updateMultipleMoneyRequests} from '@libs/actions/IOU/BulkEdit';
 import {convertToFrontendAmountAsString, getLocalizedCurrencySymbol} from '@libs/CurrencyUtils';
 import {canUseTouchScreen} from '@libs/DeviceCapabilities';
+import {isMoneyRequestDescriptionTooLong} from '@libs/MoneyRequestDescriptionUtils';
 import {isBillableEnabledOnPolicy} from '@libs/MoneyRequestReportUtils';
 import {getBackendAmountFromInput} from '@libs/MoneyRequestUtils';
 import Navigation from '@libs/Navigation/Navigation';
@@ -272,7 +273,13 @@ function SearchEditMultiplePage() {
         return isValid ? '' : translate('common.error.characterLimitExceedCounter', byteLength, CONST.MERCHANT_NAME_MAX_BYTES);
     })();
 
-    const descriptionErrorText = description.length > CONST.DESCRIPTION_LIMIT ? translate('common.error.characterLimitExceedCounter', description.length, CONST.DESCRIPTION_LIMIT) : '';
+    const descriptionErrorText = (() => {
+        if (description.length > CONST.DESCRIPTION_LIMIT) {
+            return translate('common.error.characterLimitExceedCounter', description.length, CONST.DESCRIPTION_LIMIT);
+        }
+        const trimmedDescription = description.trim();
+        return trimmedDescription && isMoneyRequestDescriptionTooLong(trimmedDescription) ? translate('iou.error.descriptionTooLongAfterFormatting') : '';
+    })();
 
     const dateErrorText = draftDate && !isValidDate(draftDate) ? translate('common.error.dateInvalid') : '';
 

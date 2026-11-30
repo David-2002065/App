@@ -5,6 +5,7 @@ import type {CurrencyListActionsContextType} from '@hooks/useCurrencyList';
 import {isCategoryMissing} from '@libs/CategoryUtils';
 import containsHtmlTag from '@libs/containsHtmlTag';
 import {convertToBackendAmount} from '@libs/CurrencyUtils';
+import {isMoneyRequestDescriptionTooLong} from '@libs/MoneyRequestDescriptionUtils';
 import {isMerchantRequired, isValidMoneyRequestAmount} from '@libs/MoneyRequestUtils';
 import {hasEnabledOptions} from '@libs/OptionsListUtils';
 import {getLoginByAccountID} from '@libs/PersonalDetailsUtils';
@@ -332,6 +333,9 @@ function editTransactionDescriptionInline(translate: LocalizedTranslate, params:
     }
     if (description.length > CONST.DESCRIPTION_LIMIT) {
         return translate('common.error.characterLimitExceedCounter', description.length, CONST.DESCRIPTION_LIMIT);
+    }
+    if (isMoneyRequestDescriptionTooLong(description)) {
+        return translate('iou.error.descriptionTooLongAfterFormatting');
     }
 
     const iouParams = getIouParamsForTransaction(params);

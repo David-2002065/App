@@ -4,6 +4,7 @@ import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import {convertToBackendAmount} from '@libs/CurrencyUtils';
 import {getMicroSecondOnyxErrorWithTranslationKey} from '@libs/ErrorUtils';
+import {getParsedMoneyRequestDescription} from '@libs/MoneyRequestDescriptionUtils';
 import * as NumberUtils from '@libs/NumberUtils';
 import {getLoginByAccountID} from '@libs/PersonalDetailsUtils';
 import {getDistanceRateCustomUnitRate, getPolicyForDistanceRateID, getTagLists, hasDependentTags} from '@libs/PolicyUtils';
@@ -17,7 +18,6 @@ import {
     findSelfDMReportID,
     generateReportID,
     getOutstandingChildRequest,
-    getParsedComment,
     getTransactionDetails,
     isExpenseReport,
     isInvoiceReport as isInvoiceReportReportUtils,
@@ -369,7 +369,7 @@ function updateMultipleMoneyRequests({
             transactionChanges.tag = reconstructedTag;
         }
         if (changes.comment && canEditField(CONST.EDIT_REQUEST_FIELD.DESCRIPTION)) {
-            transactionChanges.comment = getParsedComment(changes.comment);
+            transactionChanges.comment = getParsedMoneyRequestDescription(changes.comment);
         }
         if (changes.taxCode && supportsExpenseFields && !isSplitChild && canEditField(CONST.EDIT_REQUEST_FIELD.TAX_RATE)) {
             transactionChanges.taxCode = changes.taxCode;

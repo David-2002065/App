@@ -9,6 +9,7 @@ import {isCategoryVisibleToMember} from '@libs/CategoryUtils';
 import DistanceRequestUtils from '@libs/DistanceRequestUtils';
 import {getMicroSecondOnyxErrorWithTranslationKey} from '@libs/ErrorUtils';
 import {getChangedTagLevels} from '@libs/MerchantRuleSuggestionUtils';
+import {getParsedMoneyRequestDescription} from '@libs/MoneyRequestDescriptionUtils';
 import {buildOptimisticNextStep} from '@libs/NextStepUtils';
 import {rand64} from '@libs/NumberUtils';
 import {hasDependentTags, isGroupPolicy, isTaxTrackingEnabled, isWorkflowApprover} from '@libs/PolicyUtils';
@@ -16,7 +17,6 @@ import type {TransactionDetails} from '@libs/ReportUtils';
 import {
     buildOptimisticModifiedExpenseReportAction,
     getOutstandingChildRequest,
-    getParsedComment,
     getReportTransactions,
     getTransactionDetails,
     hasViolations as hasViolationsReportUtils,
@@ -1600,7 +1600,7 @@ function updateMoneyRequestDescription({
     getCurrencySymbol: CurrencyListActionsContextType['getCurrencySymbol'];
     rules: OnyxCollection<OnyxTypes.Rule>;
 }) {
-    const parsedComment = getParsedComment(comment);
+    const parsedComment = getParsedMoneyRequestDescription(comment);
     const transactionChanges: TransactionChanges = {
         comment: parsedComment,
     };

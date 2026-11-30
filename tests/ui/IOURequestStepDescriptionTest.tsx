@@ -1,6 +1,10 @@
 import {act, render} from '@testing-library/react-native';
 
+import FormProvider from '@components/Form/FormProvider';
 import InputWrapper from '@components/Form/InputWrapper';
+
+import {getParsedMoneyRequestDescription} from '@libs/MoneyRequestDescriptionUtils';
+import Parser from '@libs/Parser';
 
 import IOURequestStepDescription from '@pages/iou/request/step/DynamicIOURequestStepDescription';
 
@@ -71,12 +75,7 @@ jest.mock(
         ({children}: React.PropsWithChildren) =>
             children,
 );
-jest.mock(
-    '@components/Form/FormProvider',
-    () =>
-        ({children}: React.PropsWithChildren) =>
-            children,
-);
+jest.mock('@components/Form/FormProvider', () => jest.fn(({children}: React.PropsWithChildren) => children));
 jest.mock('@components/Form/InputWrapper', () => jest.fn(() => null));
 
 jest.mock('@hooks/useThemeStyles', () => ({
@@ -219,5 +218,49 @@ describe('IOURequestStepDescription - discard modal onCancel', () => {
         // Android/web: forceKeyboardIfAlreadyFocused=false, argument-identical to pre-#97823 main, so the Android
         // regression (focus without keyboard on the hardware-back path) is removed.
         expect(mockFocusFn).toHaveBeenCalledWith(true, undefined, false);
+    });
+});
+
+describe('IOURequestStepDescription - parsed HTML limit', () => {
+    const linkedDescription = 'see https://example.com/x '.repeat(16).trim();
+
+    afterEach(() => {
+        mockTransaction = undefined;
+    });
+
+    async function renderAndGetValidate() {
+        render(
+            <IOURequestStepDescription
+                route={{...ROUTE, params: {...ROUTE.params, action: CONST.IOU.ACTION.EDIT}}}
+                navigation={NAVIGATION}
+            />,
+        );
+        await waitForBatchedUpdatesWithAct();
+        return jest.mocked(FormProvider).mock.calls.at(-1)?.[0].validate;
+    }
+
+    it('blocks a changed description whose parsed HTML is past the backend limit', async () => {
+        // Given an expense being edited with a short description
+        mockTransaction = createMock<Transaction>({transactionID: 'txn-1', comment: {comment: 'Lunch'}});
+        const validate = await renderAndGetValidate();
+
+        // When a description under 1,000 characters but over 1,000 bytes once parsed is validated
+        const errors = validate?.({moneyRequestComment: linkedDescription});
+
+        // Then the field shows an error, so the edit is kept and never sent to fail with a generic error
+        expect(errors).toEqual({moneyRequestComment: 'iou.error.descriptionTooLongAfterFormatting'});
+    });
+
+    it('lets an unchanged description already over the limit close without an error', async () => {
+        // Given an existing description that is already over the limit once parsed, for example one saved from Expensify Classic
+        const savedDescription = getParsedMoneyRequestDescription(linkedDescription);
+        mockTransaction = createMock<Transaction>({transactionID: 'txn-1', comment: {comment: savedDescription}});
+        const validate = await renderAndGetValidate();
+
+        // When Save is pressed without changing the markdown the editor shows for it
+        const errors = validate?.({moneyRequestComment: Parser.htmlToMarkdown(savedDescription)});
+
+        // Then there is no error, because an unchanged description is not sent
+        expect(errors).toEqual({});
     });
 });

@@ -718,6 +718,22 @@ describe('SearchEditMultiplePage', () => {
         expect(updateMultipleMoneyRequests).not.toHaveBeenCalled();
     });
 
+    it('does not save a description whose parsed HTML is past the backend limit', async () => {
+        // Given a description under 1,000 characters whose links parse into HTML over 1,000 bytes
+        const linkedDescription = 'see https://example.com/x '.repeat(16).trim();
+        await selectTransactions([OPEN_TRANSACTION_ID], {comment: {comment: linkedDescription}});
+        renderPage();
+        await waitForBatchedUpdatesWithAct();
+
+        // When Save is pressed
+        fireEvent.press(screen.getByText('Save'));
+        await waitForBatchedUpdatesWithAct();
+
+        // Then the error stays on the field and nothing is sent, since the backend would reject the edit
+        expect(screen.getByText('This description is too long once links and formatting are added. Please shorten it.')).toBeTruthy();
+        expect(updateMultipleMoneyRequests).not.toHaveBeenCalled();
+    });
+
     it('does not save a zero amount when an invoice is selected', async () => {
         // Given a selection with an invoice the current user sent, which its own amount page never lets go to zero
         const INVOICE_REPORT_ID = 'invoiceReport';

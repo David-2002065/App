@@ -25,6 +25,7 @@ import {addErrorMessage} from '@libs/ErrorUtils';
 import focusComposerWithDelay from '@libs/focusComposerWithDelay';
 import getNonEmptyStringOnyxID from '@libs/getNonEmptyStringOnyxID';
 import {shouldUseTransactionDraft} from '@libs/IOUUtils';
+import {isMoneyRequestDescriptionTooLong} from '@libs/MoneyRequestDescriptionUtils';
 import Parser from '@libs/Parser';
 import {arePolicyRulesEnabled} from '@libs/PolicyUtils';
 import shouldForceKeyboardIfAlreadyFocused from '@libs/shouldForceKeyboardIfAlreadyFocused';
@@ -117,6 +118,13 @@ function DynamicIOURequestStepDescription({
 
         if (values.moneyRequestComment.length > CONST.DESCRIPTION_LIMIT) {
             addErrorMessage(errors, 'moneyRequestComment', translate('common.error.characterLimitExceedCounter', values.moneyRequestComment.length, CONST.DESCRIPTION_LIMIT));
+            return errors;
+        }
+
+        // An unchanged description is never sent, so an existing value over the limit can still be closed with Save.
+        const newComment = values.moneyRequestComment.trim();
+        if (newComment !== currentDescriptionInMarkdown && isMoneyRequestDescriptionTooLong(newComment)) {
+            addErrorMessage(errors, 'moneyRequestComment', translate('iou.error.descriptionTooLongAfterFormatting'));
         }
 
         return errors;
