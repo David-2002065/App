@@ -22,7 +22,7 @@ import Onyx from 'react-native-onyx';
 import {getResetSignInFlowUpdate, signOutFromOldDot} from './HybridApp';
 import notifySearchOfTransactionWrites from './notifySearchOfTransactionWrites';
 import {getLength as getPersistedRequestsLength} from './PersistedRequests';
-import {getCurrentFlushPromise, isEmpty as isQueuedOnyxUpdatesEmpty, queueOnyxUpdates} from './QueuedOnyxUpdates';
+import {dropHeldServerUpdates, getCurrentFlushPromise, isEmpty as isQueuedOnyxUpdatesEmpty, queueOnyxUpdates} from './QueuedOnyxUpdates';
 
 // This key needs to be separate from ONYXKEYS.ONYX_UPDATES_FROM_SERVER so that it can be updated without triggering the callback when the server IDs are updated. If that
 // callback were triggered it would lead to duplicate processing of server updates.
@@ -114,11 +114,14 @@ function applyHTTPSOnyxUpdates<TKey extends OnyxKey>(
     response: Response<TKey>,
     lastUpdateID: number,
     shouldQueueUpdates = request?.data?.apiRequestType === CONST.API_REQUEST_TYPE.WRITE,
+    isServerData = false,
 ) {
     Log.info('[OnyxUpdateManager] Applying https update', false, {lastUpdateID});
     // For most requests we can immediately update Onyx. For write requests we queue the updates and apply them after the sequential queue has flushed to prevent a replay effect in
     // the UI. See https://github.com/Expensify/App/issues/12775 for more info.
-    const updateHandler: <TUpdateKey extends OnyxKey>(updates: Array<OnyxUpdate<TUpdateKey>>) => Promise<unknown> = shouldQueueUpdates ? queueOnyxUpdates : Onyx.update;
+    const updateHandler: <TUpdateKey extends OnyxKey>(updates: Array<OnyxUpdate<TUpdateKey>>) => Promise<unknown> = shouldQueueUpdates
+        ? (updates) => queueOnyxUpdates(updates, isServerData)
+        : Onyx.update;
 
     // First apply any onyx data updates that are being sent back from the API. We wait for this to complete and then
     // apply successData or failureData. This ensures that we do not update any pending, loading, or other UI states contained
@@ -357,7 +360,11 @@ function apply<TKey extends OnyxKey>({lastUpdateID, previousUpdateID, type, requ
         const shouldQueueBehindStagedWrites =
             isCatchUpRequest && (!isQueuedOnyxUpdatesEmpty() || (!hasServerClear && getPersistedRequestsLength() > 0)) && Number(lastUpdateID) >= lastUpdateIDPendingWriteFlush;
         const shouldQueueUpdates = request.data?.apiRequestType === CONST.API_REQUEST_TYPE.WRITE || shouldQueueBehindStagedWrites;
-        const applyPromise = applyHTTPSOnyxUpdates(request, response, Number(lastUpdateID), shouldQueueUpdates).then((appliedResponse) => {
+        // Server data from before a clear must not be written after it
+        if (hasServerClear) {
+            dropHeldServerUpdates();
+        }
+        const applyPromise = applyHTTPSOnyxUpdates(request, response, Number(lastUpdateID), shouldQueueUpdates, shouldQueueBehindStagedWrites).then((appliedResponse) => {
             // Reconnects deliver the server changes this client missed, so they tell Search about them like Pusher would.
             if (isCatchUpRequest || isFullReconnectRequest) {
                 notifySearchOfTransactionWrites(response.onyxData);

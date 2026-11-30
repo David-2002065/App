@@ -11,6 +11,8 @@ import Onyx from 'react-native-onyx';
 // In this file we manage a queue of Onyx updates while the SequentialQueue is processing. There are functions to get the updates and clear the queue after saving the updates in Onyx.
 
 let queuedOnyxUpdates: AnyOnyxUpdate[] = [];
+// Server data held behind queued writes, so a server clear can drop it instead of writing it after the clear
+const heldServerUpdates = new WeakSet<AnyOnyxUpdate>();
 let currentAccountID: number | undefined;
 
 // Queued WRITE updates only land in Onyx when flushQueue() runs, so we track a promise that settles with that
@@ -30,7 +32,12 @@ Onyx.connectWithoutView({
 /**
  * @param updates Onyx updates to queue for later
  */
-function queueOnyxUpdates<TKey extends OnyxKey>(updates: Array<OnyxUpdate<TKey>>): Promise<void> {
+function queueOnyxUpdates<TKey extends OnyxKey>(updates: Array<OnyxUpdate<TKey>>, isServerData = false): Promise<void> {
+    if (isServerData) {
+        for (const update of updates) {
+            heldServerUpdates.add(update);
+        }
+    }
     queuedOnyxUpdates = queuedOnyxUpdates.concat(updates);
 
     if (!flushPromise) {
@@ -98,8 +105,15 @@ function flushQueue(): Promise<void> {
         });
 }
 
+/**
+ * Drops the server data held behind queued writes. It is older than a server clear, so it must not be written after it.
+ */
+function dropHeldServerUpdates() {
+    queuedOnyxUpdates = queuedOnyxUpdates.filter((update) => !heldServerUpdates.has(update));
+}
+
 function isEmpty() {
     return queuedOnyxUpdates.length === 0;
 }
 
-export {queueOnyxUpdates, flushQueue, getCurrentFlushPromise, isEmpty};
+export {queueOnyxUpdates, flushQueue, getCurrentFlushPromise, isEmpty, dropHeldServerUpdates};

@@ -30,6 +30,9 @@ const TRANSACTION_KEY = `${ONYXKEYS.COLLECTION.TRANSACTION}1` as const;
 const OLD_REPORT_ID = '100';
 const NEW_REPORT_ID = '200';
 
+// The server sends its clear without a key, but the update type needs one
+const serverClear = {onyxMethod: Onyx.METHOD.CLEAR, key: ONYXKEYS.SESSION} as const;
+
 // The rule's edit was built on the server before the move, so it still has the expense on the old report
 const staleRuleEdit = [{onyxMethod: Onyx.METHOD.MERGE, key: TRANSACTION_KEY, value: {reportID: OLD_REPORT_ID, comment: {comment: 'rule desc'}}}];
 
@@ -122,7 +125,7 @@ describe('Server updates that arrive while a write is still queued', () => {
         mockGetPersistedRequestsLength.mockReturnValue(1);
 
         // When the server clears Onyx over Pusher
-        PusherHelper.emitOnyxUpdate([{onyxMethod: Onyx.METHOD.CLEAR, key: '', value: null}]);
+        PusherHelper.emitOnyxUpdate([serverClear]);
         await waitForBatchedUpdates();
 
         // Then the clear isn't held behind the write, the data is gone at once
@@ -141,11 +144,59 @@ describe('Server updates that arrive while a write is still queued', () => {
             previousUpdateID: 10,
             lastUpdateID: 20,
             request: {command: SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES, data: {updateIDFrom: 10, updateIDTo: 20}},
-            response: {jsonCode: 200, onyxData: [{onyxMethod: Onyx.METHOD.CLEAR, key: '', value: null}]},
+            response: {jsonCode: 200, onyxData: [serverClear]},
         });
         await waitForBatchedUpdates();
 
         // Then it applies at once, as it does on main
+        expect(await getOnyxValue(TRANSACTION_KEY)).toBeUndefined();
+    });
+
+    it('drops a held push when a server clear arrives before the flush', async () => {
+        // Given the move is still queued and the rule's edit is held behind it
+        mockGetPersistedRequestsLength.mockReturnValue(1);
+        PusherHelper.emitOnyxUpdate(staleRuleEdit);
+        await waitForBatchedUpdates();
+
+        // When the server clears Onyx and the queue flushes afterwards
+        PusherHelper.emitOnyxUpdate([serverClear]);
+        await waitForBatchedUpdates();
+        mockGetPersistedRequestsLength.mockReturnValue(0);
+        await flushQueue();
+        await waitForBatchedUpdates();
+
+        // Then the held data from before the clear isn't written back
+        expect(await getOnyxValue(TRANSACTION_KEY)).toBeUndefined();
+    });
+
+    it('drops a held catch-up when a catch-up with a server clear arrives before the flush', async () => {
+        // Given the move is still queued and a catch-up with the rule's edit is held behind it
+        mockGetPersistedRequestsLength.mockReturnValue(1);
+        await Onyx.merge(ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT, 10);
+        await waitForBatchedUpdates();
+        await OnyxUpdates.apply({
+            type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+            previousUpdateID: 10,
+            lastUpdateID: 20,
+            request: {command: SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES, data: {updateIDFrom: 10, updateIDTo: 20}},
+            response: {jsonCode: 200, onyxData: staleRuleEdit},
+        });
+        await waitForBatchedUpdates();
+
+        // When a later catch-up carries a server clear and the queue flushes afterwards
+        await OnyxUpdates.apply({
+            type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+            previousUpdateID: 20,
+            lastUpdateID: 30,
+            request: {command: SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES, data: {updateIDFrom: 20, updateIDTo: 30}},
+            response: {jsonCode: 200, onyxData: [serverClear]},
+        });
+        await waitForBatchedUpdates();
+        mockGetPersistedRequestsLength.mockReturnValue(0);
+        await flushQueue();
+        await waitForBatchedUpdates();
+
+        // Then the held data from before the clear isn't written back
         expect(await getOnyxValue(TRANSACTION_KEY)).toBeUndefined();
     });
 });
