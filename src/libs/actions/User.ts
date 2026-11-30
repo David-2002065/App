@@ -73,7 +73,7 @@ import applyOnyxUpdatesReliably from './applyOnyxUpdatesReliably';
 import {getDeviceInfoWithID} from './Device';
 import {openOldDotLink} from './Link';
 import {getLength as getPersistedRequestsLength} from './PersistedRequests';
-import {isEmpty as isQueuedOnyxUpdatesEmpty, queueOnyxUpdates} from './QueuedOnyxUpdates';
+import {getCurrentFlushPromise, isEmpty as isQueuedOnyxUpdatesEmpty, queueOnyxUpdates} from './QueuedOnyxUpdates';
 import {showReportActionNotification} from './Report';
 import {isAnonymousUser, resendValidateCode as sessionResendValidateCode} from './Session';
 import redirectToSignIn from './SignInRedirect';
@@ -949,11 +949,22 @@ function subscribeToUserEvents(
                 return;
             }
 
-            // A queued write still has optimistic data on screen, so stage the push behind it like a write response
-            const shouldQueueBehindPendingWrites = getPersistedRequestsLength() > 0 || !isQueuedOnyxUpdatesEmpty();
-            const onyxUpdatePromise = (shouldQueueBehindPendingWrites ? queueOnyxUpdates(pushJSON) : Onyx.update(pushJSON)).then(() => {
+            const notify = () => {
                 triggerNotifications(pushJSON, currentUserAccountID, currentUserEmail, getTopmostOneTransactionThreadReportID(), formatPhoneNumber, getReportAttributes?.());
-            });
+            };
+
+            // A queued write still has optimistic data on screen, so stage the push behind it like a write response. A server clear is never held.
+            const hasServerClear = pushJSON.some((update) => update.onyxMethod === Onyx.METHOD.CLEAR);
+            if (!hasServerClear && (getPersistedRequestsLength() > 0 || !isQueuedOnyxUpdatesEmpty())) {
+                const queuePromise = queueOnyxUpdates(pushJSON);
+                // Notify once the staged data is in Onyx, without making the Pusher chain wait for the flush
+                getCurrentFlushPromise()
+                    .then(notify)
+                    .catch(() => {});
+                return queuePromise;
+            }
+
+            const onyxUpdatePromise = Onyx.update(pushJSON).then(notify);
 
             // Return a promise when Onyx is done updating so that the OnyxUpdatesManager can properly apply all
             // the onyx updates in order

@@ -116,4 +116,36 @@ describe('Server updates that arrive while a write is still queued', () => {
         expect((await getOnyxValue(TRANSACTION_KEY))?.reportID).toBe(NEW_REPORT_ID);
         expect(await getOnyxValue(ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT)).toBe(20);
     });
+
+    it('applies a pushed server clear right away even when a write is queued', async () => {
+        // Given the move is still queued
+        mockGetPersistedRequestsLength.mockReturnValue(1);
+
+        // When the server clears Onyx over Pusher
+        PusherHelper.emitOnyxUpdate([{onyxMethod: Onyx.METHOD.CLEAR, key: '', value: null}]);
+        await waitForBatchedUpdates();
+
+        // Then the clear isn't held behind the write, the data is gone at once
+        expect(await getOnyxValue(TRANSACTION_KEY)).toBeUndefined();
+    });
+
+    it('applies a catch-up with a server clear right away even when a write is queued', async () => {
+        // Given the move is still queued and nothing is staged
+        mockGetPersistedRequestsLength.mockReturnValue(1);
+        await Onyx.merge(ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT, 10);
+        await waitForBatchedUpdates();
+
+        // When the catch-up carries a server clear
+        await OnyxUpdates.apply({
+            type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+            previousUpdateID: 10,
+            lastUpdateID: 20,
+            request: {command: SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES, data: {updateIDFrom: 10, updateIDTo: 20}},
+            response: {jsonCode: 200, onyxData: [{onyxMethod: Onyx.METHOD.CLEAR, key: '', value: null}]},
+        });
+        await waitForBatchedUpdates();
+
+        // Then it applies at once, as it does on main
+        expect(await getOnyxValue(TRANSACTION_KEY)).toBeUndefined();
+    });
 });
