@@ -35,6 +35,13 @@ let lastUpdateIDPendingPusherApply = 0;
 
 let highestFailedUpdateID = 0;
 
+// Settles once the staged WRITE updates flushed and the watermark markers above reflect whether they landed.
+let stagedWritesSettledPromise: Promise<void> = Promise.resolve();
+
+function waitForStagedWritesToSettle(): Promise<void> {
+    return stagedWritesSettledPromise;
+}
+
 function getEffectiveLastUpdateID(): number {
     if (highestFailedUpdateID) {
         return lastUpdateIDAppliedToClient ?? 0;
@@ -368,11 +375,13 @@ function apply<TKey extends OnyxKey>({lastUpdateID, previousUpdateID, type, requ
             if (shouldAdvanceLastUpdateID) {
                 lastUpdateIDPendingWriteFlush = Math.max(lastUpdateIDPendingWriteFlush, Number(lastUpdateID));
             }
-            advanceLastUpdateIDAfterApply(applyPromise.then(() => getCurrentFlushPromise())).catch(() => {
-                // The staged updates never applied, so stop counting them as pending — the next gap check
-                // then sees the missing range against the persisted watermark and triggers recovery.
-                lastUpdateIDPendingWriteFlush = 0;
-            });
+            stagedWritesSettledPromise = advanceLastUpdateIDAfterApply(applyPromise.then(() => getCurrentFlushPromise()))
+                .then(() => undefined)
+                .catch(() => {
+                    // The staged updates never applied, so stop counting them as pending — the next gap check
+                    // then sees the missing range against the persisted watermark and triggers recovery.
+                    lastUpdateIDPendingWriteFlush = 0;
+                });
             return applyPromise;
         }
         return advanceLastUpdateIDAfterApply(applyPromise);
@@ -449,7 +458,7 @@ function doesClientNeedToBeUpdated({previousUpdateID, clientLastUpdateID, update
     return false;
 }
 
-export {apply, doesClientNeedToBeUpdated, getEffectiveLastUpdateID, getPersistedLastUpdateID, saveUpdateInformation};
+export {apply, doesClientNeedToBeUpdated, getEffectiveLastUpdateID, getPersistedLastUpdateID, saveUpdateInformation, waitForStagedWritesToSettle};
 /** @public Read only through `jest.requireActual` in tests, which knip cannot see. Remove this tag together with the last such call. */
 export {applyHTTPSOnyxUpdates as INTERNAL_DO_NOT_USE_applyHTTPSOnyxUpdates};
 export type {DoesClientNeedToBeUpdatedParams as ManualOnyxUpdateCheckIds};

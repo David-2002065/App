@@ -4,9 +4,8 @@ import {setAuthToken} from '@libs/Network/NetworkStore';
 import {getCurrentRequest, registerPauseWatchdogEscalation, unpause as unpauseSequentialQueue} from '@libs/Network/SequentialQueue';
 
 import {finalReconnectAppAfterActivatingReliableUpdates, getMissingOnyxUpdates, reconnectApp, reconnectAppWithSideEffects} from '@userActions/App';
-import {getEffectiveLastUpdateID, getPersistedLastUpdateID} from '@userActions/OnyxUpdates';
+import {getEffectiveLastUpdateID, getPersistedLastUpdateID, waitForStagedWritesToSettle} from '@userActions/OnyxUpdates';
 import {getOngoingRequest} from '@userActions/PersistedRequests';
-import {getCurrentFlushPromise} from '@userActions/QueuedOnyxUpdates';
 import {isReconnectFamilyRequest, reconnectCoverageFrom} from '@userActions/RequestConflictUtils';
 import updateSessionAuthTokens from '@userActions/Session/updateSessionAuthTokens';
 
@@ -179,21 +178,19 @@ function fetchMissingUpdates(lastUpdateIDFromClient: number, updateIDTo: number 
 
 // The flush only runs once this manager finishes and unpauses the SequentialQueue, so this must not be awaited.
 function replayDeferredUpdatesAfterFlush(updates: ReturnType<typeof getDeferredOnyxUpdates>) {
-    getCurrentFlushPromise()
-        .catch(() => {})
-        .then(() => {
-            // Signed out in the meantime, so the held updates belong to the previous session.
-            if (!getPersistedLastUpdateID()) {
-                return;
-            }
-            const isCycleRunning = !!getMissingOnyxUpdatesQueryPromise();
-            enqueueDeferredOnyxUpdates(updates, {shouldPauseSequentialQueue: !isCycleRunning});
-            if (isCycleRunning) {
-                return;
-            }
-            setMissingOnyxUpdatesQueryPromise(validateAndApplyDeferredUpdates());
-            getMissingOnyxUpdatesQueryPromise()?.finally(finalizeUpdatesAndResumeQueue);
-        });
+    waitForStagedWritesToSettle().then(() => {
+        // Signed out in the meantime, so the held updates belong to the previous session.
+        if (!getPersistedLastUpdateID()) {
+            return;
+        }
+        const isCycleRunning = !!getMissingOnyxUpdatesQueryPromise();
+        enqueueDeferredOnyxUpdates(updates, {shouldPauseSequentialQueue: !isCycleRunning});
+        if (isCycleRunning) {
+            return;
+        }
+        setMissingOnyxUpdatesQueryPromise(validateAndApplyDeferredUpdates());
+        getMissingOnyxUpdatesQueryPromise()?.finally(finalizeUpdatesAndResumeQueue);
+    });
 }
 
 // This function will reset the query variables, unpause the SequentialQueue and log an info to the user.

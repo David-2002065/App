@@ -657,6 +657,46 @@ describe('OnyxUpdateManager', () => {
         expect(lastUpdateIDAppliedToClient).toBe(4);
     });
 
+    it('should refetch the gap instead of applying deferred updates when the flush carrying a queued catch-up fails', async () => {
+        // Given a WRITE staged for the deferred flush, so the persisted watermark (1) lags the pending marker (2)
+        await ActualOnyxUpdates.apply({
+            type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+            previousUpdateID: 1,
+            lastUpdateID: 2,
+            request: {command: 'AddComment', data: {apiRequestType: CONST.API_REQUEST_TYPE.WRITE}},
+            response: {jsonCode: 200, onyxData: [{onyxMethod: Onyx.METHOD.MERGE, key: ONYXKEYS.NVP_PRIORITY_MODE, value: CONST.PRIORITY_MODE.GSD}]},
+        });
+        await waitForBatchedUpdates();
+
+        // Given a catch-up for 2-3 that gets queued behind that staged WRITE
+        const catchUpResponse = {jsonCode: 200, previousUpdateID: 2, lastUpdateID: 3, onyxData: []};
+        App.getMissingOnyxUpdates.mockImplementationOnce(async () => {
+            await ActualOnyxUpdates.apply({
+                type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+                previousUpdateID: 2,
+                lastUpdateID: 3,
+                request: {command: 'GetMissingOnyxMessages', data: {updateIDFrom: 2, updateIDTo: 3}},
+                response: catchUpResponse,
+            });
+            return catchUpResponse;
+        });
+
+        // Given the storage write of that flush fails, so neither update 2 nor 3 lands
+        const realOnyxUpdate = Onyx.update.bind(Onyx);
+        jest.spyOn(Onyx, 'update').mockImplementation((data) =>
+            data.some((update) => update.key === ONYXKEYS.NVP_PRIORITY_MODE) ? Promise.reject(new Error('Storage write failed')) : realOnyxUpdate(data),
+        );
+
+        // When update4 arrives and the held deferred updates are replayed after the failed flush
+        OnyxUpdateManager.handleMissingOnyxUpdates(update4);
+        await OnyxUpdateManager.queryPromise;
+        await flushQueue().catch(() => {});
+        await waitForBatchedUpdates();
+
+        // Then the replay sees the gap from the persisted watermark and refetches 2-3 before applying update4 on top of it
+        expect(App.getMissingOnyxUpdates).toHaveBeenLastCalledWith(1, 3);
+    });
+
     it('should not escalate when the client advances through another path while the fetch is in flight', async () => {
         // The response itself reports no progress, but a contiguous update advanced the client mid-fetch,
         // so the next fetch fires from a new ID and the client can still catch up.

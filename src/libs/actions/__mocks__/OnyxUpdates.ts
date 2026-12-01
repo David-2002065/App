@@ -15,6 +15,7 @@ const {
     getEffectiveLastUpdateID,
     getPersistedLastUpdateID,
     saveUpdateInformation,
+    waitForStagedWritesToSettle,
     INTERNAL_DO_NOT_USE_applyHTTPSOnyxUpdates: applyHTTPSOnyxUpdates,
 } = OnyxUpdatesImplementation;
 
@@ -50,6 +51,7 @@ export {
     getEffectiveLastUpdateID,
     getPersistedLastUpdateID,
     saveUpdateInformation,
+    waitForStagedWritesToSettle,
 };
 
 type ManualOnyxUpdateCheckIds = OnyxUpdatesImport.ManualOnyxUpdateCheckIds;
