@@ -354,6 +354,7 @@ type ShouldShow = (args: {
 
 type ContextMenuActionPayload = {
     reportActions: OnyxEntry<ReportActions>;
+    billPayHistoryMessage?: string;
     childReportActions: OnyxEntry<ReportActions>;
     originalReportActions: OnyxEntry<ReportActions>;
     reportAction: ReportAction;
@@ -1177,6 +1178,7 @@ const ContextMenuActions: ContextMenuAction[] = [
                 reportIDToName,
                 accountIDToName,
                 isThreadReportParentAction,
+                billPayHistoryMessage,
             },
         ) => {
             const isReportPreviewAction = isReportPreviewActionReportActionsUtils(reportAction);
@@ -1190,6 +1192,9 @@ const ContextMenuActions: ContextMenuAction[] = [
                     // When the user has highlighted part of a message, always copy exactly what's selected,
                     // regardless of the report action type (including system messages like "marked as paid").
                     setClipboardMessageWithCleanedMentions(selection, reportIDToName, accountIDToName);
+                } else if (billPayHistoryMessage) {
+                    // The row shows this text decoded as plain Text, not the stored message
+                    Clipboard.setString(Str.htmlDecode(billPayHistoryMessage));
                 } else if (isReportPreviewAction) {
                     const iouReportID = getIOUReportIDFromReportActionPreview(reportAction);
                     const displayMessage = getReportPreviewMessageForCopy({
