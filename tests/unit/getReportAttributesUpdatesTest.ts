@@ -107,4 +107,26 @@ describe('getReportAttributesUpdates', () => {
         // Then every report is reported as changed
         expect(updates).toEqual([FIRST_REPORT_ID, SECOND_REPORT_ID]);
     });
+
+    it('should report the transaction thread that a report starts hiding when it drops to one expense', () => {
+        // Given an expense report with two expenses, so it has no one-transaction thread
+        const prevReportAttributes = {[FIRST_REPORT_ID]: createAttributes()};
+
+        // When its second expense is removed and the remaining thread becomes its one-transaction thread
+        const updates = getReportAttributesUpdates({[FIRST_REPORT_ID]: createAttributes({oneTransactionThreadReportID: SECOND_REPORT_ID})}, prevReportAttributes);
+
+        // Then the thread is reported too, so the LHN rechecks it and drops its row
+        expect(updates).toEqual([FIRST_REPORT_ID, SECOND_REPORT_ID]);
+    });
+
+    it('should report the transaction thread that a report stops hiding when it gets a second expense', () => {
+        // Given a single-expense report that hides its transaction thread
+        const prevReportAttributes = {[FIRST_REPORT_ID]: createAttributes({oneTransactionThreadReportID: SECOND_REPORT_ID})};
+
+        // When a second expense is added
+        const updates = getReportAttributesUpdates({[FIRST_REPORT_ID]: createAttributes()}, prevReportAttributes);
+
+        // Then the thread is reported too, so the LHN can show it on its own
+        expect(updates).toEqual([FIRST_REPORT_ID, SECOND_REPORT_ID]);
+    });
 });

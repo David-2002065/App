@@ -4,7 +4,7 @@ import {deepEqual} from 'fast-equals';
 
 /**
  * Returns the IDs of reports whose derived attributes changed between two snapshots (including entries that were
- * removed), or `undefined` when none did.
+ * removed), plus the transaction threads such a change hides or reveals, or `undefined` when none did.
  *
  * The derived value is rewritten with Onyx.set on every recompute, which re-creates entries even when nothing changed,
  * so entries are compared by value rather than by reference.
@@ -24,12 +24,28 @@ function getReportAttributesUpdates(
             continue;
         }
         updatedReportIDs.push(reportID);
+
+        // The LHN hides the transaction thread of a single-expense report, so a thread is hidden or revealed when this changes
+        const previousThreadReportID = previousAttributes?.oneTransactionThreadReportID;
+        const threadReportID = attributes?.oneTransactionThreadReportID;
+        if (previousThreadReportID !== threadReportID) {
+            for (const id of [previousThreadReportID, threadReportID]) {
+                if (id) {
+                    updatedReportIDs.push(id);
+                }
+            }
+        }
     }
     for (const reportID of Object.keys(prevReportAttributes ?? {})) {
         if (reportID in reportAttributes) {
             continue;
         }
         updatedReportIDs.push(reportID);
+
+        const threadReportID = prevReportAttributes?.[reportID]?.oneTransactionThreadReportID;
+        if (threadReportID) {
+            updatedReportIDs.push(threadReportID);
+        }
     }
 
     return updatedReportIDs.length > 0 ? updatedReportIDs : undefined;

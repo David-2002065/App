@@ -536,6 +536,41 @@ describe('useSidebarOrderedReports', () => {
         );
     });
 
+    it('should recheck the thread when its parent becomes a one-transaction report', async () => {
+        // Given an expense report with two expenses, so its unread transaction thread is shown as its own row
+        const displayedReports = createMockReports({
+            report1: {reportName: 'Expense', type: CONST.REPORT.TYPE.EXPENSE},
+            report2: {reportName: '$149.99 for Henckels', parentReportID: '1'},
+        });
+        const getAttributes = (oneTransactionThreadReportID: string | undefined): ReportAttributesDerivedValue['reports'][string] => ({
+            reportName: 'Expense',
+            isEmpty: false,
+            brickRoadStatus: undefined,
+            requiresAttention: false,
+            reportErrors: {},
+            oneTransactionThreadReportID,
+        });
+        mockSidebarUtils.getReportsToDisplayInLHN.mockReturnValue(displayedReports);
+
+        await act(async () => {
+            await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}1`, displayedReports['1']);
+            await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}2`, displayedReports['2']);
+            await Onyx.set(ONYXKEYS.DERIVED.REPORT_ATTRIBUTES, {reports: {'1': getAttributes(undefined)}, locale: null});
+        });
+        renderHook(() => useSidebarOrderedReports(), {wrapper: TestWrapper});
+        await waitForBatchedUpdatesWithAct();
+        mockSidebarUtils.updateReportsToDisplayInLHN.mockClear();
+
+        // When the second expense is removed (e.g. a SmartScanned receipt merges into the card expense) and the thread itself does not change
+        await act(async () => {
+            await Onyx.set(ONYXKEYS.DERIVED.REPORT_ATTRIBUTES, {reports: {'1': getAttributes('2')}, locale: null});
+        });
+        await waitForBatchedUpdatesWithAct();
+
+        // Then the thread is rechecked so it can leave the LHN, since it is now hidden behind its parent
+        expect(mockSidebarUtils.updateReportsToDisplayInLHN).toHaveBeenCalledWith(expect.objectContaining({updatedReportsKeys: expect.arrayContaining([`${ONYXKEYS.COLLECTION.REPORT}2`])}));
+    });
+
     it('should not recheck the parent report when a child thread that is not its one-transaction thread changes', async () => {
         // Given a displayed report whose derived attributes point at a different one-transaction thread than its child
         const displayedReports = createMockReports({
