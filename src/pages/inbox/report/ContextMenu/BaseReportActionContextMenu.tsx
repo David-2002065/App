@@ -7,6 +7,7 @@ import {usePersonalDetails, useSession} from '@components/OnyxListItemProvider';
 
 import useAccountIDToNameMap from '@hooks/useAccountIDToNameMap';
 import useArrowKeyFocusManager from '@hooks/useArrowKeyFocusManager';
+import useBillPayHistoryMessage from '@hooks/useBillPayHistoryMessage';
 import useBottomSafeSafeAreaPaddingStyle from '@hooks/useBottomSafeSafeAreaPaddingStyle';
 import {useCurrencyListActions} from '@hooks/useCurrencyList';
 import useCurrentUserPersonalDetails from '@hooks/useCurrentUserPersonalDetails';
@@ -213,6 +214,8 @@ function BaseReportActionContextMenu({
     const harvestReportOriginalID = getNonEmptyStringOnyxID(getHarvestOriginalReportID(reportNameValuePairs?.origin, reportNameValuePairs?.originalID));
     const [harvestReport] = useOnyx(`${ONYXKEYS.COLLECTION.REPORT}${harvestReportOriginalID}`, {});
     const [originalReport] = useOnyx(`${ONYXKEYS.COLLECTION.REPORT}${originalReportID}`);
+    // Same owning report as ActionContentRouter, so Copy message gets exactly the text the Bill Pay row shows
+    const billPayHistoryMessage = useBillPayHistoryMessage(originalReportID ?? reportID, reportActionID);
     const isOriginalReportArchived = useReportIsArchived(originalReportID);
     const policyID = report?.policyID;
     const [policy] = useOnyx(`${ONYXKEYS.COLLECTION.POLICY}${policyID}`);
@@ -440,6 +443,7 @@ function BaseReportActionContextMenu({
                                 originalReportID,
                                 report,
                                 reportParentAction,
+                                billPayHistoryMessage,
                                 selection,
                                 close: () => setShouldKeepOpen(false),
                                 transitionActionSheetState,

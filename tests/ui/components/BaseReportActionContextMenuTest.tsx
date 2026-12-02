@@ -1,6 +1,7 @@
 import {act, render, waitFor} from '@testing-library/react-native';
 
 import type * as HoldActions from '@libs/actions/IOU/Hold';
+import Clipboard from '@libs/Clipboard';
 import createDynamicRoute from '@libs/Navigation/helpers/dynamicRoutesUtils/createDynamicRoute';
 import Navigation from '@libs/Navigation/Navigation';
 
@@ -89,6 +90,7 @@ jest.mock('@hooks/useLazyAsset', () => ({
 jest.mock('@hooks/useLocalize', () => () => ({
     translate: (key: string) => key,
     getLocalDateFromDatetime: jest.fn(),
+    formatPhoneNumber: (phoneNumber: string) => phoneNumber,
 }));
 jest.mock('@hooks/useNetwork', () => () => ({isOffline: false}));
 
@@ -679,5 +681,88 @@ describe('BaseReportActionContextMenu money request action resolution', () => {
         await renderMenuAndPressDelete();
 
         expectDeleteTargetedTheIOUAction();
+    });
+});
+
+describe('BaseReportActionContextMenu Bill Pay copy message', () => {
+    const threadReportID = '700';
+    const billReportID = '800';
+    const submittedActionID = '801';
+
+    beforeAll(() => {
+        Onyx.init({keys: ONYXKEYS, evictableKeys: [ONYXKEYS.COLLECTION.REPORT_ACTIONS]});
+    });
+
+    beforeEach(async () => {
+        jest.clearAllMocks();
+        mockContextMenuItemProps.length = 0;
+        await Onyx.clear();
+    });
+
+    async function renderMenuAndCopy(reportType: string, billID?: number) {
+        await Onyx.merge(ONYXKEYS.SESSION, {accountID: currentUserAccountID, email: currentUserLogin});
+        await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${threadReportID}`, {reportID: threadReportID, type: CONST.REPORT.TYPE.CHAT, parentReportID: billReportID});
+        await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${billReportID}`, {reportID: billReportID, type: reportType, ownerAccountID: currentUserAccountID, managerID: currentUserAccountID});
+        if (billID) {
+            await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT_NAME_VALUE_PAIRS}${billReportID}`, {billID});
+        }
+        await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT_ACTIONS}${billReportID}`, {
+            [submittedActionID]: {
+                reportActionID: submittedActionID,
+                actionName: CONST.REPORT.ACTIONS.TYPE.SUBMITTED,
+                actorAccountID: currentUserAccountID,
+                created: '2025-03-05 16:34:27',
+                submitterEmail: 'sender@sender.com',
+                originalMessage: {to: 'receiver@receiver.com'},
+                message: [{type: 'TEXT', html: 'submitted', text: 'submitted'}],
+            },
+        });
+        await waitForBatchedUpdates();
+
+        render(
+            <BaseReportActionContextMenu
+                reportID={threadReportID}
+                originalReportID={billReportID}
+                reportActionID={submittedActionID}
+                isVisible
+            />,
+        );
+
+        let copyItem: MockContextMenuItemProps | undefined;
+        await waitFor(() => {
+            copyItem = mockContextMenuItemProps.findLast((item) => item.sentryLabel === CONST.SENTRY_LABEL.CONTEXT_MENU.COPY_MESSAGE);
+            expect(copyItem).toBeDefined();
+        });
+        await waitForBatchedUpdates();
+        copyItem = mockContextMenuItemProps.findLast((item) => item.sentryLabel === CONST.SENTRY_LABEL.CONTEXT_MENU.COPY_MESSAGE);
+        act(() => {
+            copyItem?.onPress?.({});
+        });
+    }
+
+    it.each([
+        ['a bill', CONST.REPORT.TYPE.BILL, undefined, 'billPay.billSubmitted'],
+        ['an invoice linked to a bill', CONST.REPORT.TYPE.INVOICE, 900, 'billPay.invoiceSubmitted'],
+    ])('copies the Bill Pay row text for %s opened from a thread', async (_, reportType, billID, expected) => {
+        // Given the submission of a Bill Pay report opened from a thread, so reportID and originalReportID differ
+        const setStringSpy = jest.spyOn(Clipboard, 'setString');
+
+        // When Copy message is pressed
+        await renderMenuAndCopy(reportType, billID);
+
+        // Then the clipboard gets the row's text, read from the report that owns the action
+        expect(setStringSpy).toHaveBeenCalledWith(expected);
+        expect(setStringSpy).not.toHaveBeenCalledWith('iou.submitted');
+    });
+
+    it('keeps copying the generic submission text for an invoice not linked to a bill', async () => {
+        // Given the submission of an invoice that isn't linked to a bill
+        const setStringSpy = jest.spyOn(Clipboard, 'setString');
+
+        // When Copy message is pressed
+        await renderMenuAndCopy(CONST.REPORT.TYPE.INVOICE);
+
+        // Then it copies what the invoice row shows today
+        expect(setStringSpy).toHaveBeenCalledWith('iou.submitted');
     });
 });

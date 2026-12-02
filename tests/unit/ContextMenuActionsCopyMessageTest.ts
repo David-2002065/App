@@ -509,4 +509,60 @@ describe('ContextMenuActions copy message', () => {
         // Then the copied text matches the row: #admins only counts the categories, while the top of the thread also lists them in full
         expect(mockSetString).toHaveBeenCalledWith(expectedText);
     });
+
+    describe('Bill Pay history', () => {
+        const submittedAction = createMock<CopyMessagePayload['reportAction']>({
+            actionName: CONST.REPORT.ACTIONS.TYPE.SUBMITTED,
+            message: [{type: 'TEXT', html: 'submitted', text: 'submitted'}],
+        });
+
+        it('copies the row text instead of the generic submission text', () => {
+            // Given the context menu resolved the Bill Pay row text for a bill's submission
+            const payload = {...createReportActionPayload(submittedAction), billPayHistoryMessage: 'sent this bill to Main Applause QA'};
+
+            if (!copyMessageAction?.onPress) {
+                throw new Error('Copy message context menu action was not found');
+            }
+
+            // When its message is copied
+            copyMessageAction.onPress(false, payload);
+
+            // Then the clipboard gets the text the row shows rather than "submitted"
+            expect(mockSetString).toHaveBeenCalledWith('sent this bill to Main Applause QA');
+            expect(mockSetHtml).not.toHaveBeenCalled();
+        });
+
+        it('copies the decoded text, like the row renders it', () => {
+            // Given a Bill Pay row whose participant name has an encoded ampersand
+            const payload = {...createReportActionPayload(submittedAction), billPayHistoryMessage: 'sent this bill to Lee &amp; Hart'};
+
+            if (!copyMessageAction?.onPress) {
+                throw new Error('Copy message context menu action was not found');
+            }
+
+            // When its message is copied
+            copyMessageAction.onPress(false, payload);
+
+            // Then the plain text matches what ReportActionItemBasicMessage shows
+            expect(mockSetString).toHaveBeenCalledWith('sent this bill to Lee & Hart');
+        });
+
+        it('still copies only the highlighted text', () => {
+            // Given part of a Bill Pay row is highlighted
+            mockCanSetHtml.mockReturnValue(false);
+            mockGetClipboardText.mockReturnValue('sent this');
+            const payload = {...createPayload('sent this'), billPayHistoryMessage: 'sent this bill to Main Applause QA'};
+
+            if (!copyMessageAction?.onPress) {
+                throw new Error('Copy message context menu action was not found');
+            }
+
+            // When its message is copied
+            copyMessageAction.onPress(false, payload);
+
+            // Then only the selection is copied
+            expect(mockSetString).toHaveBeenCalledWith('sent this');
+            expect(mockSetString).not.toHaveBeenCalledWith('sent this bill to Main Applause QA');
+        });
+    });
 });
