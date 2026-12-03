@@ -414,6 +414,47 @@ describe('handleActionButtonPress', () => {
         expect(goToItem).toHaveBeenCalledTimes(0);
     });
 
+    test('Should open the Change approver page on top of the report when the action is change approver', () => {
+        // Given a row whose primary action is Change approver, because the report waits on its own submitter
+        const goToItem = jest.fn();
+        const item = {...updatedMockReportItem, action: CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER, allActions: [CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER]};
+
+        // When the action button is pressed
+        handleActionButtonPress({
+            isWiseReimbursementsBetaEnabled: false,
+            isASAPSubmitBetaEnabled: false,
+            conciergeChat: undefined,
+            getCurrencyDecimals: getCurrencyDecimalsLocal,
+            hash: searchHash,
+            item,
+            goToItem,
+            policyID: snapshotReport.policyID,
+            snapshotReport,
+            snapshotPolicy,
+            submitterLogin: undefined,
+            lastPaymentMethod: mockLastPaymentMethod,
+            personalPolicyID: undefined,
+            ownerBillingGracePeriodEnd: undefined,
+            amountOwed: undefined,
+            userBillingGracePeriodEnds: undefined,
+            policy: snapshotPolicy,
+            chatReportActions: undefined,
+            currentUserAccountID: 1206,
+            delegateAccountID: undefined,
+            isTrackIntentUser: false,
+            allViolations: undefined,
+            rules: undefined,
+            bankAccountList: undefined,
+            confirmSubmitReportViolations: jest.fn(),
+            confirmApproveReportViolations: (onProceed) => onProceed(),
+            personalDetailsByLogins: {},
+        });
+
+        // Then it opens the same Change approver page as the report header, instead of just opening the report
+        expect(Navigation.navigate).toHaveBeenCalledWith(`search/r/${updatedMockReportItem.reportID}/change-approver`);
+        expect(goToItem).not.toHaveBeenCalled();
+    });
+
     test('Should compute hasViolations from the passed allViolations param (not the global Onyx collection) and forward it to approveMoneyRequest', () => {
         // Given: a report item with no held expenses so the approve action reaches getApproveActionCallback,
         // and a violations collection passed explicitly through the params.

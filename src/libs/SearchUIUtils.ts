@@ -2134,7 +2134,7 @@ function getTransactionsSections({
                       }
                     : {}),
                 keyForList: transactionItem.transactionID,
-                action: getAction(allActions, getSubmitExclusion(report?.ownerAccountID, currentAccountID)),
+                action: getAction(allActions, getSubmitExclusion(report?.ownerAccountID, currentAccountID), isSelfApprovalBlocked(report, policy)),
                 allActions,
                 ...getRowCapabilities(allActions),
                 report,
@@ -2553,9 +2553,18 @@ function isSubmitActionAllowedForSearch(report: OnyxEntry<OnyxTypes.Report>, pol
  * @private
  * Returns the primary action to show in the Action column for a given transaction or report
  */
-function getAction(allActions: SearchTransactionAction[], primaryActionExclusions: SearchTransactionAction[] = []) {
-    // Do not set CHANGE_APPROVER as the primary action as it is less frequently used than VIEW
-    return allActions.find((action) => action !== CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER && !primaryActionExclusions.includes(action)) ?? CONST.SEARCH.ACTION_TYPES.VIEW;
+function getAction(allActions: SearchTransactionAction[], primaryActionExclusions: SearchTransactionAction[] = [], isSelfApprovalBlockedReport = false) {
+    // Do not set CHANGE_APPROVER as the primary action as it is less frequently used than VIEW, unless self-approval blocks the report
+    const primaryAction = allActions.find((action) => action !== CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER && !primaryActionExclusions.includes(action));
+    if (primaryAction) {
+        return primaryAction;
+    }
+
+    // A report waiting on its own submitter can't be approved, so changing the approver is the only way to move it
+    if (isSelfApprovalBlockedReport && allActions.includes(CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER)) {
+        return CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER;
+    }
+    return CONST.SEARCH.ACTION_TYPES.VIEW;
 }
 
 /**
@@ -2572,12 +2581,13 @@ function getPrimaryAction(
 ): SearchTransactionAction {
     const report = getReportFromKey(data, key);
     const submitExclusion = getSubmitExclusion(report?.ownerAccountID, currentAccountID);
+    const isSelfApprovalBlockedReport = isSelfApprovalBlocked(report, data[`${ONYXKEYS.COLLECTION.POLICY}${report?.policyID}`]);
     if (isReportEntry(key) && report) {
         const allReportTransactions = precomputedTransactionsForReport ?? getTransactionsForReport(data, report.reportID);
         const shouldHidePayAsPrimaryAction = isPayOptional(report, allReportTransactions);
-        return getAction(allActions, [...(shouldHidePayAsPrimaryAction ? [CONST.SEARCH.ACTION_TYPES.PAY] : []), ...submitExclusion]);
+        return getAction(allActions, [...(shouldHidePayAsPrimaryAction ? [CONST.SEARCH.ACTION_TYPES.PAY] : []), ...submitExclusion], isSelfApprovalBlockedReport);
     }
-    return getAction(allActions, submitExclusion);
+    return getAction(allActions, submitExclusion, isSelfApprovalBlockedReport);
 }
 
 type RowCapabilities = {
@@ -3243,7 +3253,7 @@ function getReportSections({
 
                 reportIDToTransactions[reportKey] = {
                     ...reportItem,
-                    action: getAction(allActions, primaryActionExclusions),
+                    action: getAction(allActions, primaryActionExclusions, isSelfApprovalBlocked(reportItem, policy)),
                     allActions,
                     ...getRowCapabilities(allActions),
                     canReject: canRejectReportAction(reportItem, currentAccountID, policy),
@@ -3340,7 +3350,7 @@ function getReportSections({
             const transaction = {
                 ...transactionItem,
                 ...(transactionPendingAction ? {pendingAction: transactionPendingAction} : {}),
-                action: getAction(allActions, getSubmitExclusion(report?.ownerAccountID, currentAccountID)),
+                action: getAction(allActions, getSubmitExclusion(report?.ownerAccountID, currentAccountID), isSelfApprovalBlocked(report, policy)),
                 allActions,
                 ...getRowCapabilities(allActions),
                 report,

@@ -2667,6 +2667,40 @@ describe('SearchUIUtils', () => {
             expect(actions).toContain(CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER);
         });
 
+        test.each([
+            ['waits on its own submitter', true, CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER],
+            ['waits on another approver', false, CONST.SEARCH.ACTION_TYPES.VIEW],
+        ])('Should pick the primary action from Change approver only when the report %s on a workspace that prevents self approval', (_, isOwnerManager, expectedAction) => {
+            // Given a submitted report whose only action is Change approver, held either by its submitter or by someone else
+            const controlPolicyID = 'controlPrimaryActionPolicy';
+            const controlReportID = '6520936998330990';
+            const localSearchResults = {
+                ...searchResults.data,
+                [`policy_${controlPolicyID}`]: {
+                    ...policy,
+                    id: controlPolicyID,
+                    type: CONST.POLICY.TYPE.CORPORATE,
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                    preventSelfApproval: true,
+                },
+                [`report_${controlReportID}`]: {
+                    ...report1,
+                    reportID: controlReportID,
+                    policyID: controlPolicyID,
+                    ownerAccountID: adminAccountID,
+                    managerID: isOwnerManager ? adminAccountID : submitterAccountID,
+                    stateNum: CONST.REPORT.STATE_NUM.SUBMITTED,
+                    statusNum: CONST.REPORT.STATUS_NUM.SUBMITTED,
+                },
+            };
+
+            // When the row's primary action is picked
+            const action = SearchUIUtils.getPrimaryAction([CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER], localSearchResults, `report_${controlReportID}`, adminAccountID, []);
+
+            // Then Change approver leads only when the submitter can't approve, and View stays the default otherwise
+            expect(action).toBe(expectedAction);
+        });
+
         test('Should not return `Submit` action for a viewer who is not the owner on a Submit workspace that prevents self approval when the owner submits to themselves', () => {
             // Given a Submit workspace that prevents self approval, whose default approver is the submitter, so the submitter's
             // report routes back to the submitter

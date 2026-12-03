@@ -48,6 +48,7 @@ import HttpUtils from '@libs/HttpUtils';
 import isTransactionGroupListItemType from '@libs/isTransactionGroupListItemType';
 import Log from '@libs/Log';
 import {markSearchSnapshotStale, releaseSearchSnapshot} from '@libs/Middleware/DiscardStaleSearchSnapshot';
+import createDynamicRoute from '@libs/Navigation/helpers/dynamicRoutesUtils/createDynamicRoute';
 import isSearchTopmostFullScreenRoute from '@libs/Navigation/helpers/isSearchTopmostFullScreenRoute';
 import Navigation, {navigationRef} from '@libs/Navigation/Navigation';
 import type {SearchFullscreenNavigatorParamList} from '@libs/Navigation/types';
@@ -101,7 +102,7 @@ import {hasOnlyPendingCardTransactions} from '@libs/TransactionUtils';
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 import ONYXKEYS from '@src/ONYXKEYS';
-import ROUTES from '@src/ROUTES';
+import ROUTES, {DYNAMIC_ROUTES} from '@src/ROUTES';
 import SCREENS from '@src/SCREENS';
 import type {
     BankAccountList,
@@ -555,6 +556,14 @@ function handleActionButtonPress({
         }
         case CONST.SEARCH.ACTION_TYPES.UNDELETE:
             onUndelete?.();
+            return;
+        case CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER:
+            if (!item.reportID) {
+                goToItem();
+                return;
+            }
+            // Same page the report header's More menu opens, stacked on the report so going back lands on it
+            Navigation.navigate(createDynamicRoute(DYNAMIC_ROUTES.REPORT_CHANGE_APPROVER.path, ROUTES.SEARCH_MONEY_REQUEST_REPORT.getRoute({reportID: item.reportID})));
             return;
         default:
             goToItem();
