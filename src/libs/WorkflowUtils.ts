@@ -918,6 +918,10 @@ type UpdateWorkflowDataOnApproverRemovalParams = {
      * Personal details of the workspace owner, used for the owner's avatar and display name when they replace the removed approver
      */
     ownerDetails?: PersonalDetails | null;
+    /**
+     * Whether the workspace prevents members from approving their own reports
+     */
+    preventSelfApproval?: boolean;
 };
 
 type UpdateWorkflowDataOnApproverRemovalResult = Array<
@@ -1061,6 +1065,7 @@ function updateWorkflowDataOnApproverRemoval({
     removedApproverEmail,
     ownerEmail,
     ownerDetails,
+    preventSelfApproval,
 }: UpdateWorkflowDataOnApproverRemovalParams): UpdateWorkflowDataOnApproverRemovalResult {
     const defaultWorkflow = approvalWorkflows.find((workflow) => workflow.isDefault);
     const ownerAvatar = ownerDetails?.avatar ?? '';
@@ -1083,6 +1088,7 @@ function updateWorkflowDataOnApproverRemoval({
         const isMultipleApprovers = approvers.length > 1;
         const isApproverToRemove = currentApprover?.email === removedApproverEmail;
         const defaultHasOwner = defaultWorkflow?.approvers.some((approver) => approver.email === ownerEmail);
+        const isOwnerSubmitter = workflow.members.some((member) => member.email === ownerEmail);
 
         if (workflow.isDefault) {
             // Handle default workflow
@@ -1114,8 +1120,8 @@ function updateWorkflowDataOnApproverRemoval({
                     };
                 }
 
-                // If the owner is already in the approvers list, return the workflow with the updated approvers
-                if (updateApproversHasOwner) {
+                // End the chain early when the owner is already in it or can't approve their own reports here
+                if (updateApproversHasOwner || (preventSelfApproval && isOwnerSubmitter)) {
                     return {
                         ...workflow,
                         approvers: updateApprovers,
@@ -1190,8 +1196,8 @@ function updateWorkflowDataOnApproverRemoval({
             const updateApprovers = approvers.slice(0, removedApproverIndex);
             const updateApproversHasOwner = updateApprovers.some((approver) => approver.email === ownerEmail);
 
-            // If the owner is already in the approvers list, return the workflow with the updated approvers
-            if (updateApproversHasOwner) {
+            // End the chain early when the owner is already in it or can't approve their own reports here
+            if (updateApproversHasOwner || (preventSelfApproval && isOwnerSubmitter)) {
                 return {
                     ...workflow,
                     approvers: updateApprovers,

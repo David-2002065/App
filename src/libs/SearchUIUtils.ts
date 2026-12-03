@@ -234,6 +234,7 @@ import {
     isOpenReport,
     isPayOptional,
     isProcessingReport,
+    isSelfApprovalBlocked,
     isSettled,
     isWorkspaceEligibleForReportChange,
     shouldReportShowSubscript,
@@ -2497,7 +2498,8 @@ function getActions(
 
     // Resolving the submit-to route scans the workspace approval rules, so skip it when neither action can apply.
     const isSubmittedToOwner = canApprove || canSubmit ? isSubmittingToSelf(policy, report, ownerLogin, report.policyID ? approvalRulesByPolicyID?.[report.policyID] : undefined) : false;
-    const isAllowedToApproveExpenseReport = isApproverAllowedToApprove(policy, isSubmittedToOwner);
+    // The submit route can point elsewhere while a workflow change has already handed the report back to its submitter
+    const isAllowedToApproveExpenseReport = isApproverAllowedToApprove(policy, isSubmittedToOwner) && !isSelfApprovalBlocked(report, policy);
 
     if (canApprove && isAllowedToApproveExpenseReport) {
         allActions.push(CONST.SEARCH.ACTION_TYPES.APPROVE);

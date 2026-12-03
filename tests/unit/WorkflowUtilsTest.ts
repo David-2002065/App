@@ -1825,6 +1825,88 @@ describe('WorkflowUtils', () => {
 
             expect(updateWorkflowDataOnApproverRemovalResult).toEqual([approvalWorkflow1, {...approvalWorkflow2, approvers: [buildApprover(2), buildApprover(1)]}]);
         });
+        it('Should end the chain at the previous approver instead of adding the owner when the owner submits in the workflow and self-approval is prevented', () => {
+            // Given the owner (1) submits in a workflow approved by 2 then 3, on a workspace that prevents self-approval
+            const approvalWorkflow1 = buildWorkflow([4], [1], {isDefault: true});
+            const approvalWorkflow2 = buildWorkflow([1], [2, 3]);
+
+            // When the last approver is removed from the workspace
+            const result = updateWorkflowDataOnApproverRemoval({
+                approvalWorkflows: [approvalWorkflow1, approvalWorkflow2],
+                removedApproverEmail: '3@example.com',
+                ownerEmail: '1@example.com',
+                ownerDetails: personalDetails[1],
+                preventSelfApproval: true,
+            });
+
+            // Then 2 becomes the final approver, because the owner couldn't approve the reports they submitted
+            expect(result).toEqual([approvalWorkflow1, {...approvalWorkflow2, approvers: [buildApprover(2)]}]);
+
+            // And 2 no longer forwards anywhere, so their approval is the final one
+            const updatedWorkflow = result.at(1);
+            if (!updatedWorkflow) {
+                return;
+            }
+            const employees = convertApprovalWorkflowToPolicyEmployees({
+                previousEmployeeList: {'2@example.com': buildPolicyEmployee(2, {forwardsTo: '3@example.com'})},
+                approvalWorkflow: updatedWorkflow,
+                type: 'update',
+            });
+            expect(employees['2@example.com']?.forwardsTo).toBe('');
+        });
+
+        it('Should end the default workflow chain at the previous approver when the owner submits in it and self-approval is prevented', () => {
+            // Given the owner (1) submits in the default workflow approved by 2 then 3, on a workspace that prevents self-approval
+            const approvalWorkflow1 = buildWorkflow([1, 4], [2, 3], {isDefault: true});
+
+            // When the last approver is removed from the workspace
+            const result = updateWorkflowDataOnApproverRemoval({
+                approvalWorkflows: [approvalWorkflow1],
+                removedApproverEmail: '3@example.com',
+                ownerEmail: '1@example.com',
+                ownerDetails: personalDetails[1],
+                preventSelfApproval: true,
+            });
+
+            // Then 2 becomes the final approver instead of the owner
+            expect(result).toEqual([{...approvalWorkflow1, approvers: [buildApprover(2)]}]);
+        });
+
+        it('Should still add the owner as the final approver when self-approval is allowed', () => {
+            // Given the owner (1) submits in a workflow approved by 2 then 3, on a workspace that allows self-approval
+            const approvalWorkflow1 = buildWorkflow([4], [1], {isDefault: true});
+            const approvalWorkflow2 = buildWorkflow([1], [2, 3]);
+
+            // When the last approver is removed from the workspace
+            const result = updateWorkflowDataOnApproverRemoval({
+                approvalWorkflows: [approvalWorkflow1, approvalWorkflow2],
+                removedApproverEmail: '3@example.com',
+                ownerEmail: '1@example.com',
+                ownerDetails: personalDetails[1],
+                preventSelfApproval: false,
+            });
+
+            // Then the owner takes the removed approver's place, since they can approve their own reports
+            expect(result).toEqual([approvalWorkflow1, {...approvalWorkflow2, approvers: [buildApprover(2), buildApprover(1)]}]);
+        });
+
+        it('Should still add the owner as the final approver when self-approval is prevented but the owner does not submit in the workflow', () => {
+            // Given a workflow approved by 2 then 3 that the owner (1) doesn't submit in, on a workspace that prevents self-approval
+            const approvalWorkflow1 = buildWorkflow([1], [1], {isDefault: true});
+            const approvalWorkflow2 = buildWorkflow([4], [2, 3]);
+
+            // When the last approver is removed from the workspace
+            const result = updateWorkflowDataOnApproverRemoval({
+                approvalWorkflows: [approvalWorkflow1, approvalWorkflow2],
+                removedApproverEmail: '3@example.com',
+                ownerEmail: '1@example.com',
+                ownerDetails: personalDetails[1],
+                preventSelfApproval: true,
+            });
+
+            // Then the owner takes the removed approver's place, since none of these reports are their own
+            expect(result).toEqual([approvalWorkflow1, {...approvalWorkflow2, approvers: [buildApprover(2), buildApprover(1)]}]);
+        });
         it('Should remove Workflow 2 if it has no approvers and the default Workspace approver is the approve', () => {
             const approvalWorkflow1: ApprovalWorkflow = {
                 members: [buildMember(1), buildMember(2)],

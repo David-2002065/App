@@ -2619,6 +2619,53 @@ describe('SearchUIUtils', () => {
             },
         );
 
+        test('Should not return `Approve` action when a workflow change handed the report back to its submitter on a workspace that prevents self approval', () => {
+            // Given a Control workspace that prevents self approval, where the owner submits to someone else, but a workflow
+            // change already reassigned the submitted report to the owner
+            const controlPolicyID = 'controlReassignedPolicy';
+            const controlReportID = '6520936998330989';
+            const localSearchResults = {
+                ...searchResults.data,
+                [`policy_${controlPolicyID}`]: {
+                    ...policy,
+                    id: controlPolicyID,
+                    type: CONST.POLICY.TYPE.CORPORATE,
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                    preventSelfApproval: true,
+                    employeeList: {
+                        [adminEmail]: {
+                            email: adminEmail,
+                            role: CONST.POLICY.ROLE.ADMIN,
+                            submitsTo: submitterEmail,
+                        },
+                        [submitterEmail]: {
+                            email: submitterEmail,
+                            role: CONST.POLICY.ROLE.USER,
+                        },
+                    },
+                },
+                [`report_${controlReportID}`]: {
+                    ...report1,
+                    reportID: controlReportID,
+                    policyID: controlPolicyID,
+                    ownerAccountID: adminAccountID,
+                    managerID: adminAccountID,
+                    stateNum: CONST.REPORT.STATE_NUM.SUBMITTED,
+                    statusNum: CONST.REPORT.STATUS_NUM.SUBMITTED,
+                },
+                [`transactions_${transactionID}`]: {
+                    ...searchResults.data[`transactions_${transactionID}`],
+                    reportID: controlReportID,
+                },
+            };
+
+            // When the owner views the report's actions
+            const actions = SearchUIUtils.getActions(localSearchResults, {}, `report_${controlReportID}`, CONST.SEARCH.SEARCH_KEYS.EXPENSES, adminEmail, adminAccountID, {}, {}, undefined);
+
+            // Then Approve is not offered, since the server rejects it with CantSelfApprove
+            expect(actions).not.toContain(CONST.SEARCH.ACTION_TYPES.APPROVE);
+        });
+
         test('Should not return `Submit` action for a viewer who is not the owner on a Submit workspace that prevents self approval when the owner submits to themselves', () => {
             // Given a Submit workspace that prevents self approval, whose default approver is the submitter, so the submitter's
             // report routes back to the submitter

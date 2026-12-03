@@ -343,6 +343,7 @@ function WorkspaceMembersPage({route, policy}: WorkspaceMembersPageProps) {
                     removedApproverEmail: login,
                     ownerEmail,
                     ownerDetails,
+                    preventSelfApproval: policy?.preventSelfApproval,
                 });
                 currentWorkflows = updatedWorkflows.filter((workflow) => !workflow.removeApprovalWorkflow);
                 for (const workflow of updatedWorkflows) {
