@@ -2323,6 +2323,7 @@ const CONST = {
             FIX: 'fix',
             TASK: 'task',
             ADD: 'add',
+            CHANGE_APPROVER: 'changeApprover',
         },
         ACTION_TYPES_FOR_ASSIGNEE_TO_COMPLETE: {
             EXPENSE: 'expense',

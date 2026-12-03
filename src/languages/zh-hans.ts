@@ -126,6 +126,7 @@ const translations: TranslationDeepObject<typeof en> = {
             fix: '修复',
             task: '任务',
             add: '添加',
+            changeApprover: '更改审批人',
         },
         success: '成功',
         group: '群组',

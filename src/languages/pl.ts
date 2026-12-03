@@ -130,6 +130,7 @@ const translations: TranslationDeepObject<typeof en> = {
             fix: 'Napraw',
             task: 'Zadanie',
             add: 'Dodaj',
+            changeApprover: 'Zmień osobę zatwierdzającą',
         },
         success: 'Sukces',
         group: 'Grupa',

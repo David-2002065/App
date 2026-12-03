@@ -126,6 +126,7 @@ const translations: TranslationDeepObject<typeof en> = {
             fix: 'Oplossen',
             task: 'Taak',
             add: 'Toevoegen',
+            changeApprover: 'Goedkeurder wijzigen',
         },
         success: 'Gelukt',
         group: 'Groep',

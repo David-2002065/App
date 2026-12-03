@@ -129,6 +129,7 @@ const translations: TranslationDeepObject<typeof en> = {
             fix: 'Διόρθωση',
             task: 'Εργασία',
             add: 'Προσθήκη',
+            changeApprover: 'Αλλαγή εγκρίνοντος',
         },
         success: 'Επιτυχία',
         group: 'Ομάδα',

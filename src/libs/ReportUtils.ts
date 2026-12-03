@@ -3748,8 +3748,9 @@ function getBadgeFromIOUReport({
     if (canBePaidElsewhere) {
         return isPayOptional(iouReport) ? undefined : CONST.REPORT.ACTION_BADGE.PAY;
     }
-    if (!isSelfApprovalBlocked(iouReport, policy) && canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountID, reportTransactions)) {
-        return CONST.REPORT.ACTION_BADGE.APPROVE;
+    if (canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountID, reportTransactions)) {
+        // The submitter can't approve their own report here, so point them at the action they can take instead
+        return isSelfApprovalBlocked(iouReport, policy) ? CONST.REPORT.ACTION_BADGE.CHANGE_APPROVER : CONST.REPORT.ACTION_BADGE.APPROVE;
     }
     const isWaitingSubmitFromCurrentUser = canSubmitAndIsAwaitingForCurrentUser(
         iouReport,
@@ -3976,7 +3977,7 @@ function hasOutstandingChildRequest(
                     isChatReportArchived,
                     invoiceReceiverPolicy,
                 )) ||
-            (!isSelfApprovalBlocked(iouReport, policy) && canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountIDParam, transactions)) ||
+            canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountIDParam, transactions) ||
             canSubmitAndIsAwaitingForCurrentUser(
                 iouReport,
                 chatReport,

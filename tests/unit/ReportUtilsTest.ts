@@ -15510,7 +15510,7 @@ describe('ReportUtils', () => {
             expect(result?.actionBadge).toBe(CONST.REPORT.ACTION_BADGE.APPROVE);
         });
 
-        it('should not return the approve badge when the report is waiting on its own submitter and the workspace prevents self approval', async () => {
+        it('should return the change approver badge when the report is waiting on its own submitter and the workspace prevents self approval', async () => {
             // Given a submitted expense report that a workflow change handed back to its submitter, on a workspace that prevents self approval
             const policyID = 'testPolicySelfApproval';
             const fakePolicy: Policy = {
@@ -15552,9 +15552,9 @@ describe('ReportUtils', () => {
                 reportMetadata: undefined,
             });
 
-            // Then the submitter isn't asked to approve, since the server rejects their approval
+            // Then the submitter is pointed at Change approver, since the server rejects their approval
             expect(result?.reason).toBe(CONST.REQUIRES_ATTENTION_REASONS.IS_WAITING_FOR_ASSIGNEE_TO_COMPLETE_ACTION);
-            expect(result?.actionBadge).not.toBe(CONST.REPORT.ACTION_BADGE.APPROVE);
+            expect(result?.actionBadge).toBe(CONST.REPORT.ACTION_BADGE.CHANGE_APPROVER);
         });
 
         it('uses the caller transaction snapshot for the assignee expense badge', async () => {

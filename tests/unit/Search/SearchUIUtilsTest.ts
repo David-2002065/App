@@ -2662,8 +2662,9 @@ describe('SearchUIUtils', () => {
             // When the owner views the report's actions
             const actions = SearchUIUtils.getActions(localSearchResults, {}, `report_${controlReportID}`, CONST.SEARCH.SEARCH_KEYS.EXPENSES, adminEmail, adminAccountID, {}, {}, undefined);
 
-            // Then Approve is not offered, since the server rejects it with CantSelfApprove
+            // Then Approve is not offered, since the server rejects it with CantSelfApprove, and the owner can change the approver instead
             expect(actions).not.toContain(CONST.SEARCH.ACTION_TYPES.APPROVE);
+            expect(actions).toContain(CONST.SEARCH.ACTION_TYPES.CHANGE_APPROVER);
         });
 
         test('Should not return `Submit` action for a viewer who is not the owner on a Submit workspace that prevents self approval when the owner submits to themselves', () => {

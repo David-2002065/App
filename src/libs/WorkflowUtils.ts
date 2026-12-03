@@ -1088,7 +1088,8 @@ function updateWorkflowDataOnApproverRemoval({
         const isMultipleApprovers = approvers.length > 1;
         const isApproverToRemove = currentApprover?.email === removedApproverEmail;
         const defaultHasOwner = defaultWorkflow?.approvers.some((approver) => approver.email === ownerEmail);
-        const isOwnerSubmitter = workflow.members.some((member) => member.email === ownerEmail);
+        // Only read when self-approval is prevented, so the members scan is skipped for every other workspace
+        const isOwnerSubmitter = () => workflow.members.some((member) => member.email === ownerEmail);
 
         if (workflow.isDefault) {
             // Handle default workflow
@@ -1121,7 +1122,7 @@ function updateWorkflowDataOnApproverRemoval({
                 }
 
                 // End the chain early when the owner is already in it or can't approve their own reports here
-                if (updateApproversHasOwner || (preventSelfApproval && isOwnerSubmitter)) {
+                if (updateApproversHasOwner || (preventSelfApproval && isOwnerSubmitter())) {
                     return {
                         ...workflow,
                         approvers: updateApprovers,
@@ -1197,7 +1198,7 @@ function updateWorkflowDataOnApproverRemoval({
             const updateApproversHasOwner = updateApprovers.some((approver) => approver.email === ownerEmail);
 
             // End the chain early when the owner is already in it or can't approve their own reports here
-            if (updateApproversHasOwner || (preventSelfApproval && isOwnerSubmitter)) {
+            if (updateApproversHasOwner || (preventSelfApproval && isOwnerSubmitter())) {
                 return {
                     ...workflow,
                     approvers: updateApprovers,
