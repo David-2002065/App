@@ -3748,7 +3748,7 @@ function getBadgeFromIOUReport({
     if (canBePaidElsewhere) {
         return isPayOptional(iouReport) ? undefined : CONST.REPORT.ACTION_BADGE.PAY;
     }
-    if (!isSelfApprovalBlocked(iouReport, policy) && canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountID, reportTransactions)) {
+    if (canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountID, reportTransactions)) {
         return CONST.REPORT.ACTION_BADGE.APPROVE;
     }
     const isWaitingSubmitFromCurrentUser = canSubmitAndIsAwaitingForCurrentUser(
@@ -3976,7 +3976,7 @@ function hasOutstandingChildRequest(
                     isChatReportArchived,
                     invoiceReceiverPolicy,
                 )) ||
-            (!isSelfApprovalBlocked(iouReport, policy) && canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountIDParam, transactions)) ||
+            canApproveIOU(iouReport, policy, reportMetadata, currentUserAccountIDParam, transactions) ||
             canSubmitAndIsAwaitingForCurrentUser(
                 iouReport,
                 chatReport,
@@ -13757,11 +13757,6 @@ function isApproverAllowedToApprove(policy: OnyxEntry<Policy>, isApproverReportO
     return !isApproverReportOwner || (!isSubmitPolicy(policy) && !policy?.preventSelfApproval);
 }
 
-/** Whether the report is waiting on its own submitter in a workspace that prevents self-approval, so nobody can approve it until the approver is changed */
-function isSelfApprovalBlocked(report: OnyxInputOrEntry<Report>, policy: OnyxInputOrEntry<Policy>): boolean {
-    return !!policy?.preventSelfApproval && !!report?.ownerAccountID && report.managerID === report.ownerAccountID;
-}
-
 function isAllowedToApproveExpenseReport(report: OnyxEntry<Report>, approverAccountID?: number, reportPolicy?: OnyxEntry<Policy>): boolean {
     // This will be fixed as part of https://github.com/Expensify/Expensify/issues/507850
     const policy = reportPolicy ?? getPolicy(report?.policyID);
@@ -16772,7 +16767,6 @@ export {
     isAllowedToComment,
     isAnnounceRoom,
     isApproverAllowedToApprove,
-    isSelfApprovalBlocked,
     isArchivedNonExpenseReport,
     isArchivedReport,
     isClosedReport,

@@ -667,28 +667,6 @@ describe('TodosUtils', () => {
             expect(approveResult.reports.map((report) => report.reportID)).toEqual(['approve_only']);
         });
 
-        it('leaves a report waiting on its own submitter out of the approve bucket when the workspace prevents self approval', () => {
-            // Given a submitted report that a workflow change handed back to its submitter, on a workspace that prevents self approval
-            const selfApprovalReport = createMockReport('self_approval', {
-                stateNum: CONST.REPORT.STATE_NUM.SUBMITTED,
-                statusNum: CONST.REPORT.STATUS_NUM.SUBMITTED,
-                ownerAccountID: CURRENT_USER_ACCOUNT_ID,
-                managerID: CURRENT_USER_ACCOUNT_ID,
-            });
-            const policy = createMockPolicy(POLICY_ID, {role: CONST.POLICY.ROLE.ADMIN, ownerAccountID: CURRENT_USER_ACCOUNT_ID, preventSelfApproval: true});
-
-            // When the approve to-dos are built
-            const result = getTodoReportsForSearchKey(CONST.SEARCH.SEARCH_KEYS.APPROVE, {
-                ...baseParams,
-                allReports: toReportsCollection([selfApprovalReport]),
-                allTransactions: toTransactionsCollection([createMockTransaction('trans_self_approval', 'self_approval')]),
-                allPolicies: toPoliciesCollection([policy]),
-            });
-
-            // Then the submitter isn't asked to approve it, since the server rejects their approval
-            expect(result.reports).toEqual([]);
-        });
-
         it('still indexes every transaction by report ID regardless of the requested bucket', () => {
             const result = getTodoReportsForSearchKey(CONST.SEARCH.SEARCH_KEYS.SUBMIT, buildParams());
 

@@ -15510,53 +15510,6 @@ describe('ReportUtils', () => {
             expect(result?.actionBadge).toBe(CONST.REPORT.ACTION_BADGE.APPROVE);
         });
 
-        it('should not return the approve badge when the report is waiting on its own submitter and the workspace prevents self approval', async () => {
-            // Given a submitted expense report that a workflow change handed back to its submitter, on a workspace that prevents self approval
-            const policyID = 'testPolicySelfApproval';
-            const fakePolicy: Policy = {
-                ...createRandomPolicy(1),
-                id: policyID,
-                approvalMode: CONST.POLICY.APPROVAL_MODE.BASIC,
-                type: CONST.POLICY.TYPE.TEAM,
-                preventSelfApproval: true,
-            };
-            const expenseReport: Report = {
-                ...createExpenseReport(60001),
-                policyID,
-                hasParentAccess: false,
-                ownerAccountID: currentUserAccountID,
-                managerID: currentUserAccountID,
-                stateNum: CONST.REPORT.STATE_NUM.SUBMITTED,
-                statusNum: CONST.REPORT.STATUS_NUM.SUBMITTED,
-                type: CONST.REPORT.TYPE.EXPENSE,
-            };
-            const fakeTransaction: Transaction = {
-                ...createRandomTransaction(0),
-                reportID: expenseReport.reportID,
-                amount: 100,
-                status: CONST.TRANSACTION.STATUS.POSTED,
-                bank: '',
-            };
-            await Onyx.merge(ONYXKEYS.SESSION, {email: currentUserEmail, accountID: currentUserAccountID});
-            await Onyx.set(`${ONYXKEYS.COLLECTION.POLICY}${policyID}`, fakePolicy);
-            await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${expenseReport.reportID}`, expenseReport);
-            await Onyx.set(`${ONYXKEYS.COLLECTION.TRANSACTION}${fakeTransaction.transactionID}`, fakeTransaction);
-            await waitForBatchedUpdates();
-
-            // When the badge for the report is computed
-            const result = getReasonAndReportActionThatRequiresAttention({
-                optionOrReport: expenseReport,
-                currentUserLogin: currentUserEmail,
-                currentUserAccountID,
-                transactionViolations: undefined,
-                reportMetadata: undefined,
-            });
-
-            // Then the submitter isn't asked to approve, since the server rejects their approval
-            expect(result?.reason).toBe(CONST.REQUIRES_ATTENTION_REASONS.IS_WAITING_FOR_ASSIGNEE_TO_COMPLETE_ACTION);
-            expect(result?.actionBadge).not.toBe(CONST.REPORT.ACTION_BADGE.APPROVE);
-        });
-
         it('uses the caller transaction snapshot for the assignee expense badge', async () => {
             // Given the cached expense is approvable, while the caller snapshot says that expense is on hold
             const policyID = 'testPolicy124';
