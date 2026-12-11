@@ -6,6 +6,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import TextInput from '@components/TextInput';
 
 import useAutoFocusInput from '@hooks/useAutoFocusInput';
+import useDiscardChangesConfirmation from '@hooks/useDiscardChangesConfirmation';
 import useLocalize from '@hooks/useLocalize';
 import useOnyx from '@hooks/useOnyx';
 import usePolicyFeatureWriteAccess from '@hooks/usePolicyFeatureWriteAccess';
@@ -29,7 +30,7 @@ import type {Policy} from '@src/types/onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 
-import React from 'react';
+import React, {useState} from 'react';
 import {Keyboard} from 'react-native';
 
 type FieldsAddListValuePageProps = {
@@ -55,6 +56,12 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
 
     const reportFieldListValues: string[] = reportFieldID ? Object.values(reportField?.values ?? {}) : (draftListValues ?? []);
     const listValues = reportFieldListValues;
+    const [typedValueName, setTypedValueName] = useState('');
+
+    const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
+        getHasUnsavedChanges: () => !!typedValueName.trim(),
+        shouldCloseRHPOnDiscard: true,
+    });
 
     const validate = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) =>
         validateReportFieldListValueName(values[INPUT_IDS.VALUE_NAME].trim(), '', listValues, INPUT_IDS.VALUE_NAME, translate);
@@ -69,6 +76,7 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
                 disabledListValues: draftDisabledListValues ?? [],
             });
         }
+        suppressDiscardPrompt();
         Keyboard.dismiss();
         Navigation.goBack();
     };
@@ -108,6 +116,8 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
                         label={translate('common.value')}
                         accessibilityLabel={translate('common.value')}
                         inputID={INPUT_IDS.VALUE_NAME}
+                        valueType="string"
+                        onValueChange={setTypedValueName}
                         role={CONST.ROLE.PRESENTATION}
                         ref={inputCallbackRef}
                         disabled={!canWrite}

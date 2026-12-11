@@ -42,7 +42,7 @@ import type {PolicyReportFieldType} from '@src/types/onyx/Policy';
 import type {OnyxCollection, OnyxEntry} from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 
-import React, {useRef} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {View} from 'react-native';
 
 type CreateFieldsPageProps = {
@@ -78,9 +78,11 @@ function CreateFieldsPage({policy, policyID, isInvoiceField, listValuesRoute, ge
     // The field only exists in the draft until Save, so closing the RHP from any step of the flow asks first
     const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
         getHasUnsavedChanges: () => hasReportFieldsFormDraftChanges(formDraft),
-        onConfirm: discardCreateReportFieldsForm,
         shouldPromptWhenUnfocused: true,
     });
+
+    // Discard in a later step's prompt skips this guard, so every real exit drops the draft here, while a reload keeps it to resume
+    useEffect(() => discardCreateReportFieldsForm, []);
 
     const submitForm = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) => {
         suppressDiscardPrompt();
