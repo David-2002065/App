@@ -1,4 +1,5 @@
 /** Builds the text of a Bill Pay creation or submission row, so the row and Copy message use the same string. */
+import {getBillPayHistoryMessage} from '@libs/BillPayReportActionUtils';
 import getNonEmptyStringOnyxID from '@libs/getNonEmptyStringOnyxID';
 import {temporaryGetDisplayNameOrDefault} from '@libs/PersonalDetailsUtils';
 
@@ -54,11 +55,7 @@ function useBillPayHistoryMessage(reportID: string | undefined, reportActionID: 
         return undefined;
     }
 
-    if (isCreatedAction) {
-        return participants?.isInvoice ? translate('billPay.invoiceCreated', {sender: participant}) : translate('billPay.billCreated', {sender: participant});
-    }
-
-    return participants?.isInvoice ? translate('billPay.invoiceSubmitted', {receiver: participant}) : translate('billPay.billSubmitted', {receiver: participant});
+    return getBillPayHistoryMessage(translate, !!participants?.isInvoice, !!isCreatedAction, participant);
 }
 
 export default useBillPayHistoryMessage;

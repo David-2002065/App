@@ -1263,8 +1263,8 @@ const ContextMenuActions: ContextMenuAction[] = [
                     // regardless of the report action type (including system messages like "marked as paid").
                     setClipboardMessageWithCleanedMentions(selection, reportIDToName, accountIDToName);
                 } else if (billPayHistoryMessage) {
-                    // The row shows this text decoded as plain Text, not the stored message
-                    Clipboard.setString(Str.htmlDecode(billPayHistoryMessage));
+                    // The stored message is written for the account bill intake saved it under, so copy the row's text instead
+                    setClipboardText(Str.htmlDecode(billPayHistoryMessage));
                 } else if (isReportPreviewAction) {
                     const iouReportID = getIOUReportIDFromReportActionPreview(reportAction);
                     const displayMessage = getReportPreviewMessageForCopy({

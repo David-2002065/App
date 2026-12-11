@@ -1,4 +1,6 @@
 /** Bill intake records creation and submission under the vendor or receiver rather than the person who created the bill. */
+import type {LocalizedTranslate} from '@components/LocaleContextProvider';
+
 import CONST from '@src/CONST';
 import type {Report, ReportAction} from '@src/types/onyx';
 
@@ -27,4 +29,12 @@ function shouldKeepBillPayActorHeader(action: OnyxEntry<ReportAction>, previousA
     return isBillPayHistoryAction(action, report, isInvoiceLinkedToBill) || isBillPayHistoryAction(previousAction, report, isInvoiceLinkedToBill);
 }
 
-export {isBillPayHistoryAction, isBillPayReport, shouldKeepBillPayActorHeader};
+// The stored text is written for the account bill intake saved it under, so build it from the sender and receiver
+function getBillPayHistoryMessage(translate: LocalizedTranslate, isInvoice: boolean, isCreatedAction: boolean, participant: string): string {
+    if (isCreatedAction) {
+        return isInvoice ? translate('billPay.invoiceCreated', {sender: participant}) : translate('billPay.billCreated', {sender: participant});
+    }
+    return isInvoice ? translate('billPay.invoiceSubmitted', {receiver: participant}) : translate('billPay.billSubmitted', {receiver: participant});
+}
+
+export {getBillPayHistoryMessage, isBillPayHistoryAction, isBillPayReport, shouldKeepBillPayActorHeader};

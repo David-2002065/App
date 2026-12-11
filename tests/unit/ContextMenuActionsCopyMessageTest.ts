@@ -550,7 +550,6 @@ describe('ContextMenuActions copy message', () => {
         it('still copies only the highlighted text', () => {
             // Given part of a Bill Pay row is highlighted
             mockCanSetHtml.mockReturnValue(false);
-            mockGetClipboardText.mockReturnValue('sent this');
             const payload = {...createPayload('sent this'), billPayHistoryMessage: 'sent this bill to Main Applause QA'};
 
             if (!copyMessageAction?.onPress) {
