@@ -428,4 +428,48 @@ describe('Pagination', () => {
         // We still have 10 messages. 5 from the initial OpenReport and 5 from the GetNewerActions call.
         expect(getReportActions()).toHaveLength(10);
     });
+
+    it('loads newer messages when an unread chat opens to a page with no visible messages', async () => {
+        // Given an unread chat where OpenReport returns the page starting at the oldest unread action, made only of deleted messages
+        const deletedComments = Object.fromEntries(
+            Object.entries(buildReportComments(50, '54')).map(([id, action]) => [id, {...action, message: [{type: 'COMMENT', html: '', text: '', deleted: action.created}]}]),
+        );
+        fetchMock.mockAPICommand('OpenReport', ({reportID}) => {
+            return {
+                onyxData: reportID === REPORT_ID ? [{onyxMethod: 'merge', key: `${ONYXKEYS.COLLECTION.REPORT_ACTIONS}${REPORT_ID}`, value: deletedComments}] : [],
+                hasOlderActions: true,
+                hasNewerActions: true,
+            };
+        });
+        // And the next newer page is the newest one and has visible messages. The API also returns the action that was requested with the reportActionID.
+        fetchMock.mockAPICommand('GetNewerActions', ({reportID}) => ({
+            onyxData:
+                reportID === REPORT_ID
+                    ? [{onyxMethod: 'merge', key: `${ONYXKEYS.COLLECTION.REPORT_ACTIONS}${REPORT_ID}`, value: {...buildReportComments(5, '55', true), '54': deletedComments['54']}}]
+                    : [],
+            hasNewerActions: false,
+        }));
+        mockGetOlderActions(0);
+
+        await signInAndGetApp();
+        await Onyx.merge(`${ONYXKEYS.COLLECTION.REPORT}${REPORT_ID}`, {
+            lastReadTime: format(subMinutes(TEN_MINUTES_AGO, 10), CONST.DATE.FNS_DB_FORMAT_STRING),
+            lastVisibleActionCreated: format(new Date(), CONST.DATE.FNS_DB_FORMAT_STRING),
+        });
+        await waitForBatchedUpdatesWithAct();
+
+        // When the chat is opened
+        await navigateToSidebarOption(REPORT_ID);
+        triggerListLayout();
+        await waitForNetworkPromises();
+        await waitForBatchedUpdatesWithAct();
+
+        // Then the newer page is fetched from the empty page's newest action, so the chat isn't left blank
+        TestHelper.expectAPICommandToHaveBeenCalled('GetNewerActions', 1);
+        TestHelper.expectAPICommandToHaveBeenCalledWith('GetNewerActions', 0, {reportID: REPORT_ID, reportActionID: '54'});
+        expect(getReportActions().length).toBeGreaterThan(0);
+
+        // And the chat is marked as read once the newest page is in, so it doesn't open to the same page again
+        TestHelper.expectAPICommandToHaveBeenCalled('ReadNewestAction', 1);
+    });
 });

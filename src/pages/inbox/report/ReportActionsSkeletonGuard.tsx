@@ -43,7 +43,18 @@ function ReportActionsSkeletonGuard({reportID, children}: ReportActionsSkeletonG
         setHasDisplayedReportActions(true);
     }
 
-    const {isMissingReportActions, hasOlderActions, hasNewerActions, isOffline, isLoadingOlderReportActions, hasLoadingOlderReportActionsError, oldestReportActionID} = readinessSignals;
+    const {
+        isMissingReportActions,
+        hasOlderActions,
+        hasNewerActions,
+        isOffline,
+        isLoadingOlderReportActions,
+        hasLoadingOlderReportActionsError,
+        oldestReportActionID,
+        isLoadingNewerReportActions,
+        hasLoadingNewerReportActionsError,
+        newestReportActionID,
+    } = readinessSignals;
 
     // Side effects that must run whenever the chat list is shown, including while the skeleton renders.
     useCopySelectionEvent();
@@ -70,6 +81,10 @@ function ReportActionsSkeletonGuard({reportID, children}: ReportActionsSkeletonG
         hasLoadingOlderReportActionsError,
         oldestReportActionID,
         loadOlderChats: actions.loadOlderChats,
+        isLoadingNewerReportActions,
+        hasLoadingNewerReportActionsError,
+        newestReportActionID,
+        loadNewerChats: actions.loadNewerChats,
     });
 
     if ((shouldShowLoadingSkeleton || shouldShowDerivedTimingSkeleton) && state.shouldShowConciergeWelcome) {

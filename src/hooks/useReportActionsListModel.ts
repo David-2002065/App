@@ -69,6 +69,8 @@ function useReportActionsListModel(reportID: string, isReportLoadPending: boolea
     const isLoadingInitialReportActions = reportLoadingState?.isLoadingInitialReportActions;
     const isLoadingOlderReportActions = reportLoadingState?.isLoadingOlderReportActions;
     const hasLoadingOlderReportActionsError = reportLoadingState?.hasLoadingOlderReportActionsError;
+    const isLoadingNewerReportActions = reportLoadingState?.isLoadingNewerReportActions;
+    const hasLoadingNewerReportActionsError = reportLoadingState?.hasLoadingNewerReportActionsError;
 
     const {setShowFullHistory: setConciergeShowFullHistory} = useConciergeChatHistoryActions();
     const {
@@ -87,7 +89,7 @@ function useReportActionsListModel(reportID: string, isReportLoadPending: boolea
 
     const [reportPaginationState] = useOnyx(`${ONYXKEYS.COLLECTION.REPORT_PAGINATION_STATE}${reportID}`);
 
-    const {loadOlderChats, loadNewerChats, currentReportOldestActionID} = useLoadReportActions({
+    const {loadOlderChats, loadNewerChats, currentReportOldestActionID, currentReportNewestActionID} = useLoadReportActions({
         reportID,
         reportActions,
         allReportActionIDs,
@@ -123,11 +125,14 @@ function useReportActionsListModel(reportID: string, isReportLoadPending: boolea
         isReportLoadPending,
         isLoadingOlderReportActions,
         hasLoadingOlderReportActionsError,
+        isLoadingNewerReportActions,
+        hasLoadingNewerReportActionsError,
         hasOnceLoadedReportActions,
         isLoadingInitialReportActions,
         isLoadingApp: isAppLoadPending,
         reportActionsLength: reportActions.length,
         oldestReportActionID: currentReportOldestActionID,
+        newestReportActionID: currentReportNewestActionID,
         hasOlderActions,
         hasNewerActions,
         oldestUnreadReportAction,

@@ -138,6 +138,8 @@ function useLoadReportActions({
         loadNewerChats,
         // The exact cursor `loadOlderChats` sends, which is not always the end of the rendered chain.
         currentReportOldestActionID: currentReportOldestAction?.reportActionID,
+        // The exact cursor `loadNewerChats` sends, so a guard keyed on it can't resend a stale cursor.
+        currentReportNewestActionID: newestFetchedReportActionID ?? (isTransactionThreadReport ? currentReportNewestAction?.reportActionID : newestReportAction?.reportActionID),
     };
 }
 

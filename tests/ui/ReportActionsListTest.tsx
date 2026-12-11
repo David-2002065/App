@@ -1668,7 +1668,7 @@ describe('ReportActionsList (body)', () => {
         const renderChatWithNewerActions = ({scrollOffset, getCursor, getCanLoadNewer = () => true}: {scrollOffset: number; getCursor: () => string; getCanLoadNewer?: () => boolean}) => {
             const loadNewerChats = jest.fn();
             mockUseNetwork.mockReturnValue({isOffline: false});
-            jest.mocked(useLoadReportActions).mockReturnValue({loadOlderChats: jest.fn(), loadNewerChats, currentReportOldestActionID: undefined});
+            jest.mocked(useLoadReportActions).mockReturnValue({loadOlderChats: jest.fn(), loadNewerChats, currentReportOldestActionID: undefined, currentReportNewestActionID: undefined});
             jest.mocked(useActionListRef).mockReturnValue(createMock<ReturnType<typeof useActionListRef>>({current: {getAbsoluteLastScrollOffset: () => scrollOffset}}));
             mockUseOnyx.mockImplementation((key, options) => {
                 if (options?.selector === canLoadNewerReportActionsSelector) {
@@ -1693,7 +1693,12 @@ describe('ReportActionsList (body)', () => {
 
         afterEach(() => {
             jest.mocked(useActionListRef).mockReturnValue({current: null});
-            jest.mocked(useLoadReportActions).mockImplementation(() => ({loadOlderChats: jest.fn(), loadNewerChats: jest.fn(), currentReportOldestActionID: undefined}));
+            jest.mocked(useLoadReportActions).mockImplementation(() => ({
+                loadOlderChats: jest.fn(),
+                loadNewerChats: jest.fn(),
+                currentReportOldestActionID: undefined,
+                currentReportNewestActionID: undefined,
+            }));
         });
 
         it('asks for the next page once when the cursor moves while the list is still at the bottom', () => {

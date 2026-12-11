@@ -189,3 +189,36 @@ it('only builds a missing-expense placeholder while the preview count exceeds th
     expect(result.current.reportActions).not.toContain(delegatedPlaceholder);
     expect(result.current.persistedReportActionIDs).not.toContain(placeholder?.reportActionID);
 });
+
+it('does not go back to the unread anchor after jumping to the live tail', async () => {
+    // Given an unread chat that opens on the older page holding its oldest unread action, while a newer page is stored too
+    const chatReportID = '456';
+    const comment = (id: string, created: string): ReportAction => ({
+        reportActionID: id,
+        reportID: chatReportID,
+        actionName: CONST.REPORT.ACTIONS.TYPE.ADD_COMMENT,
+        actorAccountID: 2,
+        created,
+        message: [{type: 'COMMENT', html: `Message ${id}`, text: `Message ${id}`}],
+    });
+    await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${chatReportID}`, {reportID: chatReportID, type: CONST.REPORT.TYPE.CHAT, lastReadTime: '2026-11-01 12:00:30.000'});
+    const actions = [comment('1', '2026-11-01 12:00:00.000'), comment('2', '2026-11-01 12:01:00.000'), comment('3', '2026-11-01 12:02:00.000'), comment('4', '2026-11-01 12:03:00.000')];
+    await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT_ACTIONS}${chatReportID}`, Object.fromEntries(actions.map((action) => [action.reportActionID, action])));
+    await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT_ACTIONS_PAGES}${chatReportID}`, [
+        ['4', '3'],
+        ['2', '1'],
+    ]);
+    await waitForBatchedUpdates();
+    const {result} = renderHook(() => useReportActionsPagination(chatReportID, undefined));
+    await waitFor(() => expect(result.current.reportActions.map((action) => action.reportActionID)).toEqual(['2', '1']));
+
+    // When posting jumps to the live tail, which prunes the pages to the newest window and then clears the flag
+    act(() => result.current.setTreatAsNoPaginationAnchor(true));
+    await act(async () => {
+        await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT_ACTIONS_PAGES}${chatReportID}`, [['4', '3']]);
+    });
+    act(() => result.current.setTreatAsNoPaginationAnchor(false));
+
+    // Then the list stays on the newest page instead of collapsing to the stale unread action
+    await waitFor(() => expect(result.current.reportActions.map((action) => action.reportActionID)).toEqual(['4', '3']));
+});

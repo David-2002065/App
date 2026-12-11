@@ -30,10 +30,47 @@ type UseBackfillWhenNoVisibleActionsParams = {
 
     /** Fetches the page of actions older than the current chain */
     loadOlderChats: (force?: boolean) => void;
+
+    /** Whether a GetNewerActions call is already in flight */
+    isLoadingNewerReportActions: boolean | undefined;
+
+    /** Whether the last GetNewerActions call failed */
+    hasLoadingNewerReportActionsError: boolean | undefined;
+
+    /** The newest fetched action of the current report, i.e. the cursor `loadNewerChats` sends */
+    newestReportActionID: string | undefined;
+
+    /** Fetches the page of actions newer than the current chain */
+    loadNewerChats: (force?: boolean) => void;
+};
+
+type CursorState = {
+    /** The cursor of the last request sent in this direction */
+    lastRequestedCursor?: string;
+
+    /** The cursor that already used its retry after a failed request */
+    retriedCursor?: string;
 };
 
 /**
- * Loads older chats in a report whose newest page contains no visible actions.
+ * Decides whether to request the cursor now. A failed request consumes the cursor without advancing it,
+ * so each cursor gets a single retry and a request that keeps failing can't spin. If the cursor hasn't
+ * advanced since the last call, the server has no more actions in that direction.
+ */
+function getNextCursorState(cursor: string | undefined, isLoading: boolean | undefined, hasError: boolean | undefined, state: CursorState) {
+    const shouldRetry = !!hasError && !!cursor && state.retriedCursor !== cursor;
+    const lastRequestedCursor = shouldRetry ? undefined : state.lastRequestedCursor;
+    const retriedCursor = shouldRetry ? cursor : state.retriedCursor;
+
+    if (isLoading || !cursor || lastRequestedCursor === cursor) {
+        return {shouldRequest: false, state: {lastRequestedCursor, retriedCursor}};
+    }
+
+    return {shouldRequest: true, state: {lastRequestedCursor: cursor, retriedCursor}};
+}
+
+/**
+ * Loads more chats in a report whose current chain contains no visible actions.
  *
  * The backend prioritizes IOU actions in OpenReport, so a report can come back with a page made up
  * entirely of invisible actions (e.g. a self DM whose imported card expenses were all deleted), while
@@ -41,6 +78,10 @@ type UseBackfillWhenNoVisibleActionsParams = {
  * in place of the list — and the list is what owns pagination, so nothing is left to fetch the page
  * that would end the skeleton. This walks backwards from the chain's oldest action until visible
  * actions come into view. See https://github.com/Expensify/App/issues/97574.
+ *
+ * An unread report opens on the page that starts at its oldest unread action, so when hundreds of unread actions
+ * begin with a page of invisible ones, that middle chain is empty too. Its content is on the newer side, so it
+ * walks forwards instead. See https://github.com/Expensify/App/issues/109696.
  */
 function useBackfillWhenNoVisibleActions({
     reportID,
@@ -53,41 +94,45 @@ function useBackfillWhenNoVisibleActions({
     hasLoadingOlderReportActionsError,
     oldestReportActionID,
     loadOlderChats,
+    isLoadingNewerReportActions,
+    hasLoadingNewerReportActionsError,
+    newestReportActionID,
+    loadNewerChats,
 }: UseBackfillWhenNoVisibleActionsParams) {
-    const lastRequestedCursorRef = useRef<string | undefined>(undefined);
-    const retriedCursorRef = useRef<string | undefined>(undefined);
+    const olderCursorStateRef = useRef<CursorState>({});
+    const newerCursorStateRef = useRef<CursorState>({});
     const previousReportIDRef = useRef(reportID);
 
     useEffect(() => {
         if (previousReportIDRef.current !== reportID) {
             previousReportIDRef.current = reportID;
-            lastRequestedCursorRef.current = undefined;
-            retriedCursorRef.current = undefined;
+            olderCursorStateRef.current = {};
+            newerCursorStateRef.current = {};
         }
 
-        // Only the newest chain is backfilled, walking backwards from the middle could page through everything older while the visible actions sit on the newer side
-        if (!isMissingReportActions || !hasOlderActions || hasNewerActions || isOffline || isReportLoadPending) {
+        if (!isMissingReportActions || isOffline || isReportLoadPending) {
             return;
         }
 
-        // A failed request consumes the cursor without advancing it.
-        // Each cursor gets a single retry, so a request that keeps failing can't spin.
-        if (hasLoadingOlderReportActionsError && oldestReportActionID && retriedCursorRef.current !== oldestReportActionID) {
-            retriedCursorRef.current = oldestReportActionID;
-            lastRequestedCursorRef.current = undefined;
-        }
-
-        if (isLoadingOlderReportActions) {
+        // Walking backwards from the middle could page through everything older while the visible actions sit on the newer side
+        if (hasNewerActions) {
+            const next = getNextCursorState(newestReportActionID, isLoadingNewerReportActions, hasLoadingNewerReportActionsError, newerCursorStateRef.current);
+            newerCursorStateRef.current = next.state;
+            if (next.shouldRequest) {
+                loadNewerChats(false);
+            }
             return;
         }
 
-        // If the cursor hasn't advanced since the last call, the server has no more actions for this chain.
-        if (!oldestReportActionID || lastRequestedCursorRef.current === oldestReportActionID) {
+        if (!hasOlderActions) {
             return;
         }
 
-        lastRequestedCursorRef.current = oldestReportActionID;
-        loadOlderChats(false);
+        const next = getNextCursorState(oldestReportActionID, isLoadingOlderReportActions, hasLoadingOlderReportActionsError, olderCursorStateRef.current);
+        olderCursorStateRef.current = next.state;
+        if (next.shouldRequest) {
+            loadOlderChats(false);
+        }
     }, [
         reportID,
         isMissingReportActions,
@@ -99,6 +144,10 @@ function useBackfillWhenNoVisibleActions({
         hasLoadingOlderReportActionsError,
         oldestReportActionID,
         loadOlderChats,
+        isLoadingNewerReportActions,
+        hasLoadingNewerReportActionsError,
+        newestReportActionID,
+        loadNewerChats,
     ]);
 }
 
