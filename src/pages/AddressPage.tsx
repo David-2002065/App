@@ -4,6 +4,7 @@ import DelegateNoAccessWrapper from '@components/DelegateNoAccessWrapper';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 
+import useGeographicalStateAndCountryFromRoute from '@hooks/useGeographicalStateAndCountryFromRoute';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 
@@ -51,8 +52,12 @@ function AddressPage({title, address, updateAddress, isLoadingApp = true, backTo
     const [street1, legacyStreet2] = street ? street.split('\n') : [undefined, undefined];
     // nullish coalescing cannot be used if explicit line 2 can be an empty string
     const street2 = address?.street2 || legacyStreet2;
-    const [currentCountry, setCurrentCountry] = useState(address?.country ?? defaultCountry);
-    const [state, setState] = useState(address?.state);
+    const {state: stateFromUrl, country: countryFromUrl} = useGeographicalStateAndCountryFromRoute();
+    // The selectors strip these params after mount, so keep them here. A valid ?state= is always a US state.
+    const [urlCountry, setUrlCountry] = useState(countryFromUrl ?? (stateFromUrl ? CONST.COUNTRY.US : undefined));
+    const [urlState, setUrlState] = useState(urlCountry === CONST.COUNTRY.US ? stateFromUrl : undefined);
+    const [currentCountry, setCurrentCountry] = useState(urlCountry ?? address?.country ?? defaultCountry);
+    const [state, setState] = useState(urlState ?? address?.state);
     const [city, setCity] = useState(address?.city);
     const [zipcode, setZipcode] = useState(address?.zip);
 
@@ -60,8 +65,8 @@ function AddressPage({title, address, updateAddress, isLoadingApp = true, backTo
         if (!address) {
             return;
         }
-        setState(address.state);
-        setCurrentCountry(address.country);
+        setState(urlState ?? address.state);
+        setCurrentCountry(urlCountry ?? address.country);
         setCity(address.city);
         setZipcode(address.zip);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,7 +79,12 @@ function AddressPage({title, address, updateAddress, isLoadingApp = true, backTo
         }
         const {key: addressPartKey, value: addressPart} = addressPartChange;
 
-        if (addressPartKey === INPUT_IDS.COUNTRY && addressPart !== currentCountry) {
+        if (addressPartKey === INPUT_IDS.COUNTRY) {
+            if (addressPart === currentCountry) {
+                return;
+            }
+            setUrlCountry(undefined);
+            setUrlState(undefined);
             setCurrentCountry(getCountryCode(addressPart) ?? '');
             setState('');
             setCity('');
@@ -82,6 +92,9 @@ function AddressPage({title, address, updateAddress, isLoadingApp = true, backTo
             return;
         }
         if (addressPartKey === INPUT_IDS.STATE) {
+            if (addressPart !== urlState) {
+                setUrlState(undefined);
+            }
             setState(addressPart);
             setCity('');
             setZipcode('');
