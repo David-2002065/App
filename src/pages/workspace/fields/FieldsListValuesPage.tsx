@@ -1,6 +1,7 @@
 import Button from '@components/Button';
 import ButtonWithDropdownMenu from '@components/ButtonWithDropdownMenu';
 import type {DropdownOption} from '@components/ButtonWithDropdownMenu/types';
+import FixedFooter from '@components/FixedFooter';
 import HeaderWithBackButtonAndTitle from '@components/Header/composed/HeaderWithBackButtonAndTitle';
 import {ModalActions} from '@components/Modal/Global/ModalContext';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -393,6 +394,18 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
                     onRowSelectionChange={setSelectedKeys}
                     isInvoicePage={isInvoicePage}
                 />
+                {!reportFieldID && !selectionModeHeader && (
+                    <FixedFooter addBottomSafeAreaPadding>
+                        <Button
+                            variant={CONST.BUTTON_VARIANT.SUCCESS}
+                            size={CONST.BUTTON_SIZE.LARGE}
+                            onPress={() => Navigation.goBack()}
+                            sentryLabel={CONST.SENTRY_LABEL.WORKSPACE.REPORT_FIELDS.LIST_VALUES_SAVE}
+                        >
+                            <Button.Text>{translate('common.save')}</Button.Text>
+                        </Button>
+                    </FixedFooter>
+                )}
             </ScreenWrapper>
         </AccessOrNotFoundWrapper>
     );

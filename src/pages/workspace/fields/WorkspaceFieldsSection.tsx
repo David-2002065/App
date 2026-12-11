@@ -19,7 +19,7 @@ import {isConnectionInProgress, isConnectionUnverified} from '@libs/actions/conn
 import Navigation from '@libs/Navigation/Navigation';
 import {getConnectedIntegration, isControlPolicy, shouldShowSyncError} from '@libs/PolicyUtils';
 import type {PolicyFeature} from '@libs/PolicyUtils';
-import {getReportFieldTypeTranslationKey, isReportFieldImportedFromIntegration} from '@libs/WorkspaceReportFieldUtils';
+import {getReportFieldTypeTranslationKey, isReportFieldImportedFromIntegration, isReportFieldsFormDraftFor} from '@libs/WorkspaceReportFieldUtils';
 
 import {getCurrentAccountingIntegrationName} from '@pages/workspace/accounting/utils';
 import ToggleSettingOptionRow from '@pages/workspace/workflows/ToggleSettingsOptionRow';
@@ -39,6 +39,7 @@ import type {SentryLabel} from '@src/types/utils/SentryLabel';
 
 import type {ListRenderItemInfo} from '@shopify/flash-list';
 import type {OnyxEntry} from 'react-native-onyx';
+import type {ValueOf} from 'type-fest';
 
 import {FlashList} from '@shopify/flash-list';
 import {Str} from 'expensify-common';
@@ -70,6 +71,8 @@ type WorkspaceFieldsSectionProps = {
     cannotDisableImportedFieldsPromptKey?: TranslationPaths;
     addFieldKey: TranslationPaths;
     createRoute: Route;
+    /** Whether the section lists report fields or invoice fields */
+    fieldTarget: ValueOf<typeof CONST.REPORT_FIELD_TARGETS>;
     getSettingsRoute: (policyID: string, fieldID: string) => Route;
     upgradeFeatureAlias: string;
     upgradeBackToRoute: Route;
@@ -101,6 +104,7 @@ function WorkspaceFieldsSection({
     cannotDisableImportedFieldsPromptKey = 'workspace.reportFields.cannotDisableImportedReportFields',
     addFieldKey,
     createRoute,
+    fieldTarget,
     getSettingsRoute,
     upgradeFeatureAlias,
     upgradeBackToRoute,
@@ -120,6 +124,7 @@ function WorkspaceFieldsSection({
     const {showConfirmModal} = useConfirmModal();
     const [connectionSyncProgress] = useOnyx(`${ONYXKEYS.COLLECTION.POLICY_CONNECTION_SYNC_PROGRESS}${policyID}`);
     const [session] = useOnyx(ONYXKEYS.SESSION, {selector: authTokenTypeSelector});
+    const [hasDraftForThisSection] = useOnyx(ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM_DRAFT, {selector: (formDraft) => isReportFieldsFormDraftFor(formDraft, policyID, fieldTarget)});
     const isSyncInProgress = isConnectionInProgress(connectionSyncProgress, policy);
     const syncingAccountingIntegration = CONST.POLICY.CONNECTIONS.ACCOUNTING_CONNECTION_NAMES.find((connectionName) => connectionName === connectionSyncProgress?.connectionName);
     const hasSyncError = shouldShowSyncError(policy, isSyncInProgress, syncErrorConnectionNames);
@@ -276,7 +281,10 @@ function WorkspaceFieldsSection({
                                 <MenuItemSectionRoot
                                     sentryLabel={addFieldSentryLabel}
                                     onPress={() => {
-                                        setInitialCreateReportFieldsForm();
+                                        // Resume an unfinished field from this section instead of wiping it
+                                        if (!hasDraftForThisSection) {
+                                            setInitialCreateReportFieldsForm(policyID, fieldTarget);
+                                        }
                                         Navigation.navigate(createRoute);
                                     }}
                                 >

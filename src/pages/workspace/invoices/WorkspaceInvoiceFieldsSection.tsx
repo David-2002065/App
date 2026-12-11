@@ -33,6 +33,7 @@ function WorkspaceInvoiceFieldsSection({policyID}: WorkspaceInvoiceFieldsSection
             disablePromptKey="workspace.reportFields.disableReportFieldsConfirmation"
             addFieldKey="workspace.invoiceFields.addField"
             createRoute={ROUTES.WORKSPACE_INVOICE_FIELDS_CREATE.getRoute(policyID)}
+            fieldTarget={CONST.REPORT_FIELD_TARGETS.INVOICE}
             getSettingsRoute={ROUTES.WORKSPACE_INVOICE_FIELDS_SETTINGS.getRoute}
             upgradeFeatureAlias={CONST.UPGRADE_FEATURE_INTRO_MAPPING.invoiceFields.alias}
             upgradeBackToRoute={ROUTES.WORKSPACE_INVOICES.getRoute(policyID)}

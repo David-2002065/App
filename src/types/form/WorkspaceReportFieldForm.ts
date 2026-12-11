@@ -1,3 +1,4 @@
+import type CONST from '@src/CONST';
 import type {PolicyReportFieldType} from '@src/types/onyx/Policy';
 
 import type {ValueOf} from 'type-fest';
@@ -27,7 +28,13 @@ type WorkspaceReportFieldForm = Form<
         [INPUT_IDS.VALUE_NAME]: string;
         [INPUT_IDS.NEW_VALUE_NAME]: string;
     }
->;
+> & {
+    /** Workspace the unfinished field belongs to, so the draft is only reused for the same workspace */
+    policyID?: string;
+
+    /** Whether the unfinished field is a report field or an invoice field */
+    target?: ValueOf<typeof CONST.REPORT_FIELD_TARGETS>;
+};
 
 export type {WorkspaceReportFieldForm, InputID};
 export default INPUT_IDS;

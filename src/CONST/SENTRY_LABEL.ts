@@ -2157,6 +2157,7 @@ const SENTRY_LABEL = {
             CREATE_LIST_VALUES: 'WorkspaceReportFields-CreateListValues',
             CREATE_TYPE: 'WorkspaceReportFields-CreateType',
             LIST_VALUES_ADD_VALUE: 'WorkspaceReportFields-ListValuesAddValue',
+            LIST_VALUES_SAVE: 'WorkspaceReportFields-ListValuesSave',
             LIST_VALUES_BULK_ACTIONS_DROPDOWN: 'WorkspaceReportFields-ListValuesBulkActionsDropdown',
             ROW: 'WorkspaceReportFields-Row',
             SETTINGS_DELETE: 'WorkspaceReportFields-SettingsDelete',

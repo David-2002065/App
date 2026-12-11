@@ -4,7 +4,7 @@ import type {LocalizedTranslate} from '@components/LocaleContextProvider';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 import type ONYXKEYS from '@src/ONYXKEYS';
-import type {InputID} from '@src/types/form/WorkspaceReportFieldForm';
+import type {InputID, WorkspaceReportFieldForm} from '@src/types/form/WorkspaceReportFieldForm';
 import type {Policy} from '@src/types/onyx';
 import type {PolicyReportField, PolicyReportFieldType} from '@src/types/onyx/Policy';
 
@@ -259,7 +259,23 @@ function getUnsupportedReportFieldFormulaParts(initialValue?: string): string[] 
     return unsupported;
 }
 
+/**
+ * Whether the create report field draft was started for this workspace and target, so it can be resumed instead of reset.
+ */
+function isReportFieldsFormDraftFor(formDraft: OnyxEntry<WorkspaceReportFieldForm>, policyID: string, target: ValueOf<typeof CONST.REPORT_FIELD_TARGETS>): boolean {
+    return formDraft?.policyID === policyID && formDraft?.target === target;
+}
+
+/**
+ * Whether the create report field draft holds anything the user entered.
+ */
+function hasReportFieldsFormDraftChanges(formDraft: OnyxEntry<WorkspaceReportFieldForm>): boolean {
+    return !!formDraft?.name?.trim() || !!formDraft?.initialValue?.trim() || (formDraft?.listValues?.length ?? 0) > 0;
+}
+
 export {
+    isReportFieldsFormDraftFor,
+    hasReportFieldsFormDraftChanges,
     getReportFieldTypeTranslationKey,
     getReportFieldAlternativeTextTranslationKey,
     validateReportFieldListValueName,

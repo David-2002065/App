@@ -195,6 +195,7 @@ function WorkspaceReportFieldsPage({
                             disablePromptKey="workspace.reportFields.disableReportFieldsConfirmation"
                             addFieldKey="workspace.reportFields.addField"
                             createRoute={ROUTES.WORKSPACE_CREATE_REPORT_FIELD.getRoute(policyID)}
+                            fieldTarget={CONST.REPORT_FIELD_TARGETS.EXPENSE}
                             getSettingsRoute={ROUTES.WORKSPACE_REPORT_FIELDS_SETTINGS.getRoute}
                             upgradeFeatureAlias={CONST.UPGRADE_FEATURE_INTRO_MAPPING.reportFields.alias}
                             upgradeBackToRoute={ROUTES.WORKSPACE_REPORTS.getRoute(policyID)}

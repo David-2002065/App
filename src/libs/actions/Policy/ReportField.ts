@@ -32,6 +32,7 @@ import type {OnyxValueWithOfflineFeedback} from '@src/types/onyx/OnyxCommon';
 import type {OnyxData} from '@src/types/onyx/Request';
 
 import type {OnyxEntry, OnyxUpdate} from 'react-native-onyx';
+import type {ValueOf} from 'type-fest';
 
 import cloneDeep from 'lodash/cloneDeep';
 import Onyx from 'react-native-onyx';
@@ -129,13 +130,24 @@ function openPolicyInvoicesPage(policyID: string) {
 
 /**
  * Sets the initial form values for the workspace report fields form.
+ * Pass the workspace and target the new field is created for, so an unfinished draft can be resumed later.
  */
-function setInitialCreateReportFieldsForm() {
+function setInitialCreateReportFieldsForm(policyID?: string, target?: ValueOf<typeof CONST.REPORT_FIELD_TARGETS>) {
     Onyx.set(ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM_DRAFT, {
         [INPUT_IDS.NAME]: '',
         [INPUT_IDS.TYPE]: '',
         [INPUT_IDS.INITIAL_VALUE]: '',
+        policyID,
+        target,
     });
+}
+
+/**
+ * Drops the create report field draft's workspace and target, so the next "Add field" starts a new form.
+ * The values stay until then, so the closing screens don't change under the user.
+ */
+function discardCreateReportFieldsForm() {
+    Onyx.merge(ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM_DRAFT, {policyID: null, target: null});
 }
 
 /**
@@ -649,6 +661,7 @@ export type {CreateReportFieldParams};
 
 export {
     setInitialCreateReportFieldsForm,
+    discardCreateReportFieldsForm,
     createReportFieldsListValue,
     renameReportFieldsListValue,
     setReportFieldsListValueEnabled,
