@@ -13,6 +13,13 @@ const input = document.createElement('textarea');
 document.body.appendChild(input);
 const focusSpy = jest.spyOn(input, 'focus');
 
+const container = document.createElement('div');
+const containerInput = document.createElement('input');
+const containerLabel = document.createElement('div');
+container.append(containerLabel, containerInput);
+document.body.appendChild(container);
+const containerInputFocusSpy = jest.spyOn(containerInput, 'focus');
+
 const visualViewport = {scale: 1};
 Object.defineProperty(window, 'visualViewport', {configurable: true, value: visualViewport});
 
@@ -31,7 +38,9 @@ describe('useFocusWithoutPan', () => {
         mockIsMobileSafari = true;
         visualViewport.scale = 1;
         input.blur();
+        containerInput.blur();
         focusSpy.mockClear();
+        containerInputFocusSpy.mockClear();
     });
 
     it('focuses the input without a scroll when it is tapped in iOS Safari, so Safari does not pan the page', () => {
@@ -149,6 +158,31 @@ describe('useFocusWithoutPan', () => {
         dispatchTouch('touchend', undefined, 1);
 
         // Then the input doesn't get focus
+        expect(focusSpy).not.toHaveBeenCalled();
+    });
+
+    it('focuses the tapped input inside a container without a scroll, so one call covers every input of a sheet', () => {
+        // Given the hook on a container in iOS Safari
+        renderHook(() => useFocusWithoutPan({current: container}, true));
+
+        // When an input inside the container is tapped
+        dispatchTouch('touchstart', undefined, 1, containerInput);
+        dispatchTouch('touchend', undefined, 1, containerInput);
+
+        // Then that input gets focus before Safari handles the tap, without a scroll
+        expect(containerInputFocusSpy).toHaveBeenCalledWith({preventScroll: true});
+    });
+
+    it('leaves a tap on a container child that is not a text field to Safari, as nothing opens the keyboard', () => {
+        // Given the hook on a container in iOS Safari
+        renderHook(() => useFocusWithoutPan({current: container}, true));
+
+        // When a label inside the container is tapped
+        dispatchTouch('touchstart', undefined, 1, containerLabel);
+        dispatchTouch('touchend', undefined, 1, containerLabel);
+
+        // Then no input gets focus
+        expect(containerInputFocusSpy).not.toHaveBeenCalled();
         expect(focusSpy).not.toHaveBeenCalled();
     });
 });

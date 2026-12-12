@@ -1,4 +1,5 @@
 import {isMobileSafari} from '@libs/Browser';
+import {isTextFieldElement} from '@libs/FormElementUtils';
 import isHTMLElement from '@libs/isHTMLElement';
 
 import {useEffect} from 'react';
@@ -10,25 +11,27 @@ const TAP_SLOP_PX = 10;
 
 /**
  * iOS Safari pans the page to a tapped input the keyboard would cover. Focusing the input before Safari handles the tap
- * stops the pan, for forms that scroll the input above the keyboard themselves.
+ * stops the pan, for forms and sheets that keep the input above the keyboard themselves. The element can be the input
+ * or a container, which covers every text field inside it.
  */
-const useFocusWithoutPan: UseFocusWithoutPan = (inputRef, isEnabled) => {
+const useFocusWithoutPan: UseFocusWithoutPan = (elementRef, isEnabled) => {
     useEffect(() => {
-        const input = inputRef.current;
-        if (!isEnabled || !isMobileSafari() || !isHTMLElement(input)) {
+        const element = elementRef.current;
+        if (!isEnabled || !isMobileSafari() || !isHTMLElement(element)) {
             return;
         }
 
-        let touchStart: {x: number; y: number} | undefined;
+        let touchStart: {x: number; y: number; field: HTMLElement} | undefined;
         const recordTouchStart = (event: TouchEvent) => {
             const touch = event.touches.item(0);
+            const field = event.target;
             // A second finger makes it a pinch, not a tap
-            touchStart = touch && event.touches.length === 1 ? {x: touch.clientX, y: touch.clientY} : undefined;
+            touchStart = touch && event.touches.length === 1 && isHTMLElement(field) && isTextFieldElement(field) ? {x: touch.clientX, y: touch.clientY, field} : undefined;
         };
         const forgetTap = () => {
             touchStart = undefined;
         };
-        // A second finger outside the input doesn't reach the input's listeners
+        // A second finger outside the element doesn't reach the element's listeners
         const forgetTapOnSecondFinger = (event: TouchEvent) => {
             if (event.touches.length <= 1) {
                 return;
@@ -44,26 +47,27 @@ const useFocusWithoutPan: UseFocusWithoutPan = (inputRef, isEnabled) => {
         };
         const focusInputWithoutScroll = () => {
             // When zoomed, only Safari's pan brings the input into view
-            if (!touchStart || document.activeElement === input || (window.visualViewport?.scale ?? 1) > 1) {
+            if (!touchStart || document.activeElement === touchStart.field || (window.visualViewport?.scale ?? 1) > 1) {
                 return;
             }
+            const {field} = touchStart;
             touchStart = undefined;
-            input.focus({preventScroll: true});
+            field.focus({preventScroll: true});
         };
 
-        input.addEventListener('touchstart', recordTouchStart, {passive: true});
-        input.addEventListener('touchmove', forgetTapOnDrag, {passive: true});
-        input.addEventListener('touchend', focusInputWithoutScroll, {passive: true});
-        input.addEventListener('touchcancel', forgetTap, {passive: true});
+        element.addEventListener('touchstart', recordTouchStart, {passive: true});
+        element.addEventListener('touchmove', forgetTapOnDrag, {passive: true});
+        element.addEventListener('touchend', focusInputWithoutScroll, {passive: true});
+        element.addEventListener('touchcancel', forgetTap, {passive: true});
         document.addEventListener('touchstart', forgetTapOnSecondFinger, {passive: true});
         return () => {
             document.removeEventListener('touchstart', forgetTapOnSecondFinger);
-            input.removeEventListener('touchstart', recordTouchStart);
-            input.removeEventListener('touchmove', forgetTapOnDrag);
-            input.removeEventListener('touchend', focusInputWithoutScroll);
-            input.removeEventListener('touchcancel', forgetTap);
+            element.removeEventListener('touchstart', recordTouchStart);
+            element.removeEventListener('touchmove', forgetTapOnDrag);
+            element.removeEventListener('touchend', focusInputWithoutScroll);
+            element.removeEventListener('touchcancel', forgetTap);
         };
-    }, [inputRef, isEnabled]);
+    }, [elementRef, isEnabled]);
 };
 
 export default useFocusWithoutPan;

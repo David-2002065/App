@@ -1,6 +1,7 @@
 import PopoverWithMeasuredContent from '@components/PopoverWithMeasuredContent';
 
 import useBottomSafeSafeAreaPaddingStyle from '@hooks/useBottomSafeSafeAreaPaddingStyle';
+import useFocusWithoutPan from '@hooks/useFocusWithoutPan';
 import useKeyboardState from '@hooks/useKeyboardState';
 import useOnyx from '@hooks/useOnyx';
 import usePopoverPosition from '@hooks/usePopoverPosition';
@@ -99,7 +100,10 @@ function FilterPopupButton({
     }));
     const triggerRef = useRef<ComponentRef<typeof View> | null>(null);
     const anchorRef = useRef<ComponentRef<typeof View> | null>(null);
+    const sheetContentRef = useRef<ComponentRef<typeof View> | null>(null);
     const [isOverlayVisible, setIsOverlayVisible] = useState(false);
+    // The sheet follows the visual viewport itself, so Safari mustn't pan the page to the tapped filter input
+    useFocusWithoutPan(sheetContentRef, isOverlayVisible);
     // Defer mounting the (potentially heavy) popover content until the dropdown is first opened, then keep it
     // mounted so the close animation and reopening stay instant. The content is otherwise mounted eagerly on
     // screen focus even while hidden, which runs each filter selector's expensive option-building on page load.
@@ -185,7 +189,14 @@ function FilterPopupButton({
                     shouldWrapModalChildrenInScrollViewIfBottomDockedInLandscapeMode={false}
                     enableEdgeToEdgeBottomSafeAreaPadding
                 >
-                    <Animated.View style={[containerStyles, styles.flexShrink1, shouldPadForKeyboard ? keyboardRoomStyle : bottomSafeAreaPaddingStyle]}>{popoverContent}</Animated.View>
+                    <Animated.View style={[containerStyles, styles.flexShrink1, shouldPadForKeyboard ? keyboardRoomStyle : bottomSafeAreaPaddingStyle]}>
+                        <View
+                            ref={sheetContentRef}
+                            style={styles.flexShrink1}
+                        >
+                            {popoverContent}
+                        </View>
+                    </Animated.View>
                 </PopoverWithMeasuredContent>
             )}
         </View>

@@ -5,6 +5,7 @@ import isTextInputFocused from '@components/TextInput/BaseTextInput/isTextInputF
 import type {BaseTextInputRef} from '@components/TextInput/BaseTextInput/types';
 
 import useArrowKeyFocusManager from '@hooks/useArrowKeyFocusManager';
+import useFocusWithoutPan from '@hooks/useFocusWithoutPan';
 import useKeyboardShortcut from '@hooks/useKeyboardShortcut';
 import useLocalize from '@hooks/useLocalize';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
@@ -115,6 +116,8 @@ function EmojiPickerMenu({onEmojiSelected, activeEmoji, ref}: EmojiPickerMenuPro
 
     // Ref for the emoji search input
     const searchInputRef = useRef<BaseTextInputRef>(null);
+    // The sheet follows the visual viewport itself, so Safari mustn't pan the page to the search input
+    useFocusWithoutPan(searchInputRef, true);
 
     // We want consistent auto focus behavior on input between native and mWeb so we have some auto focus management code that will
     // prevent auto focus when open picker for mobile device
