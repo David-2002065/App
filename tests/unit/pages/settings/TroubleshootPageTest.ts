@@ -5,12 +5,16 @@ import useNetwork from '@hooks/useNetwork';
 import useOnyx from '@hooks/useOnyx';
 import useSwitchToClassic from '@hooks/useSwitchToClassic';
 
+import {resetExitSurveyForm} from '@libs/actions/ExitSurvey';
 import {maskOnyxState, readOnyxState, saveOnyxStateFile} from '@libs/ExportOnyxState';
+import createDynamicRoute from '@libs/Navigation/helpers/dynamicRoutesUtils/createDynamicRoute';
+import Navigation from '@libs/Navigation/Navigation';
 
 import TroubleshootPage from '@pages/settings/Troubleshoot/TroubleshootPage';
 
 import type CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
+import {DYNAMIC_ROUTES} from '@src/ROUTES';
 import type {TryNewDot} from '@src/types/onyx';
 
 import {subDays} from 'date-fns';
@@ -288,6 +292,87 @@ describe('TroubleshootPage Classic eligibility', () => {
 
         // Then Classic becomes available rather than remaining hidden indefinitely
         expect(screen.getByRole('button', {name: 'exitSurvey.goToExpensifyClassic'})).toBeTruthy();
+    });
+});
+
+describe('TroubleshootPage Classic eligibility on web', () => {
+    let tryNewDot: TryNewDot | undefined;
+    let isLoadingApp: boolean;
+
+    beforeEach(() => {
+        mockIsHybridApp = false;
+        arrangeSwitchToClassic(false);
+        tryNewDot = undefined;
+        isLoadingApp = true;
+        jest.mocked(useConfirmModal).mockReturnValue(createMock<ReturnType<typeof useConfirmModal>>({showConfirmModal: mockShowConfirmModal}));
+        jest.mocked(useOnyx).mockImplementation((key) => {
+            switch (key) {
+                case ONYXKEYS.NVP_TRY_NEW_DOT:
+                    return [tryNewDot, {status: 'loaded'}];
+                case ONYXKEYS.IS_LOADING_APP:
+                    return [isLoadingApp, {status: 'loaded'}];
+                default:
+                    return [undefined, {status: 'loaded'}];
+            }
+        });
+        jest.mocked(resetExitSurveyForm).mockImplementation((callback) => callback());
+    });
+
+    afterEach(() => {
+        mockIsHybridApp = true;
+        jest.clearAllMocks();
+    });
+
+    it('hides the row while OpenApp refills the NVP after a cache reset', () => {
+        // Given a cache reset cleared the NVP and OpenApp is still loading, so the exit survey page can't be picked yet
+        // When Troubleshoot renders on web
+        render(React.createElement(TroubleshootPage));
+
+        // Then the row isn't offered, so a tap can't open the confirm page that only records a permanent switch
+        expect(screen.queryByRole('button', {name: goToClassicButtonName})).toBeNull();
+    });
+
+    it('keeps the row hidden when OpenApp returns an account locked to New Expensify', () => {
+        // Given the row is hidden while the cleared NVP is loading
+        const {rerender} = render(React.createElement(TroubleshootPage));
+
+        // When OpenApp returns a new account locked to New Expensify
+        tryNewDot = createMock<TryNewDot>({classicRedirect: {dismissed: false, isLockedToNewDot: true}});
+        isLoadingApp = false;
+        rerender(React.createElement(TroubleshootPage));
+
+        // Then the row stays hidden, as it was before the reset, instead of flashing in during the reload
+        expect(screen.queryByRole('button', {name: goToClassicButtonName})).toBeNull();
+    });
+
+    it('opens the survey reason page once OpenApp returns a New Expensify account', () => {
+        // Given the row is hidden while the cleared NVP is loading
+        const {rerender} = render(React.createElement(TroubleshootPage));
+
+        // When OpenApp returns an account that prefers New Expensify and the user taps the row
+        tryNewDot = createMock<TryNewDot>({classicRedirect: {dismissed: false, timestamp: new Date().toISOString()}});
+        isLoadingApp = false;
+        rerender(React.createElement(TroubleshootPage));
+        fireEvent.press(screen.getByRole('button', {name: goToClassicButtonName}));
+
+        // Then the reason page with "Go back just once" opens, not the confirm page
+        expect(createDynamicRoute).toHaveBeenCalledWith(DYNAMIC_ROUTES.EXIT_SURVEY_REASON.path);
+        expect(createDynamicRoute).not.toHaveBeenCalledWith(DYNAMIC_ROUTES.EXIT_SURVEY_CONFIRM.path);
+        expect(Navigation.navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the confirm page when OpenApp finishes without an NVP', () => {
+        // Given the row is hidden while the cleared NVP is loading
+        const {rerender} = render(React.createElement(TroubleshootPage));
+
+        // When OpenApp finishes without an NVP, which means the account uses Classic, and the user taps the row
+        isLoadingApp = false;
+        rerender(React.createElement(TroubleshootPage));
+        fireEvent.press(screen.getByRole('button', {name: goToClassicButtonName}));
+
+        // Then the row is available and opens the Quick tip confirm page as before
+        expect(createDynamicRoute).toHaveBeenCalledWith(DYNAMIC_ROUTES.EXIT_SURVEY_CONFIRM.path);
+        expect(Navigation.navigate).toHaveBeenCalledTimes(1);
     });
 });
 
