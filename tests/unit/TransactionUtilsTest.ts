@@ -3053,7 +3053,7 @@ describe('TransactionUtils', () => {
     });
 
     describe('isViolationDismissed', () => {
-        it('treats a categoryNotAllowed dismissal by an admin as dismissed for the member too', () => {
+        it('keeps categoryNotAllowed visible to the member when only an admin dismissed it', () => {
             // Given an admin who coded the member's expense to a category the member can't use, which dismisses categoryNotAllowed
             const transaction = generateTransaction({
                 comment: {
@@ -3069,7 +3069,27 @@ describe('TransactionUtils', () => {
             // When the member views the expense, without any report context
             const result = TransactionUtils.isViolationDismissed(transaction, violation, CURRENT_USER_EMAIL, CURRENT_USER_ID, undefined, undefined, undefined);
 
-            // Then it's dismissed for them as well, since the admin's override applies to everyone
+            // Then it isn't dismissed for them, so they still see the category isn't one they can use
+            expect(result).toBe(false);
+        });
+
+        it('keeps categoryNotAllowed dismissed for the admin who overrode it', () => {
+            // Given an admin who coded the member's expense to a category the member can't use, which dismisses categoryNotAllowed
+            const transaction = generateTransaction({
+                comment: {
+                    dismissedViolations: {
+                        [CONST.VIOLATIONS.CATEGORY_NOT_ALLOWED]: {
+                            [CURRENT_USER_EMAIL]: DateUtils.getDBTime(),
+                        },
+                    },
+                },
+            });
+            const violation = {type: CONST.VIOLATION_TYPES.VIOLATION, name: CONST.VIOLATIONS.CATEGORY_NOT_ALLOWED};
+
+            // When that admin views the expense
+            const result = TransactionUtils.isViolationDismissed(transaction, violation, CURRENT_USER_EMAIL, CURRENT_USER_ID, undefined, undefined, undefined);
+
+            // Then it stays dismissed for them, since the override was their own
             expect(result).toBe(true);
         });
 
