@@ -85,6 +85,19 @@ describe('victorySeriesParser', () => {
         });
     });
 
+    it('keys horizontal point metadata by the plotted category index', () => {
+        // Given a horizontal chart where string categories are plotted under their category index
+        const barNode = createNode('victorybar', {data: "[{x: 'Alex Chen', y: 10, currency: 'USD', searchQuery: 'type:expense'}]"});
+        const tree = createNode('victorychart', {horizontal: '', categories: "{x: ['Ethan Brooks', 'Alex Chen']}"}, [barNode]);
+
+        // When the chart tree is processed
+        const result = processVictoryChartTree(tree, null, null);
+
+        // Then the metadata is found under the plotted x, so hover can match it, and keeps the category as its label
+        const plottedKey = 'string:1';
+        expect(Object.values(result.pointMetadata).at(0)?.[plottedKey]).toEqual({label: 'Alex Chen', currency: 'USD', searchQuery: 'type:expense'});
+    });
+
     it('keeps metadata for separate series with the same x value', () => {
         const firstNode = createNode('victorybar', {data: "[{x: 1, y: 10, label: 'Current Jan'}]"});
         const secondNode = createNode('victorybar', {data: "[{x: 1, y: 20, label: 'Prior Jan'}]"});

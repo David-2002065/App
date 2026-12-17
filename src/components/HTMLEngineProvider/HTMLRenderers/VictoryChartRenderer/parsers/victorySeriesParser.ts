@@ -36,18 +36,20 @@ function parseVictorySeriesNode(tnode: TNode, typeface: SkTypeface | null, rootP
         if (point.searchQuery) {
             metadata.searchQuery = point.searchQuery;
         }
-        if (metadata.label || metadata.searchQuery) {
-            pointMetadata[yKey] = {
-                ...pointMetadata[yKey],
-                [getChartPointMetadataKey(point.x)]: metadata,
-            };
-        }
 
         // In horizontal mode, map string categories to their numeric category index so tickValues
         // (which expects numeric indices) can be properly mapped via tickFormat; numeric x values
         // are already usable as-is.
         const x = isHorizontal && typeof point.x === 'string' ? String(resolveCategoryIndex(categories, point.x)) : point.x;
         const y = point.y;
+
+        if (metadata.label || metadata.searchQuery) {
+            // Keyed by the plotted x so the bar interactions can find it, which is the category index for horizontal charts.
+            pointMetadata[yKey] = {
+                ...pointMetadata[yKey],
+                [getChartPointMetadataKey(x)]: {...metadata, label: metadata.label ?? String(point.x)},
+            };
+        }
 
         const chartData: CartesianChartData = {[X_KEY]: x};
         chartData[yKey] = y;

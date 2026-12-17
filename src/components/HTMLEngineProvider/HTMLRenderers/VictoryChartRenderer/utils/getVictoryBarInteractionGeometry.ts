@@ -26,7 +26,16 @@ type BarInteractionGeometry = {
     width: number;
 };
 
-function getUngroupedBarWidth(chartBounds: ChartBounds, pointCount: number, customBarWidth?: number): number {
+type HorizontalBarInteractionGeometry = BarInteractionGeometry & {
+    height: number;
+};
+
+/** Size of the axis the categories are spread along, which is the vertical one for horizontal bars. */
+function getCategoryAxisSize(chartBounds: ChartBounds, isHorizontal: boolean): number {
+    return isHorizontal ? chartBounds.bottom - chartBounds.top : chartBounds.right - chartBounds.left;
+}
+
+function getUngroupedBarWidth(chartBounds: ChartBounds, pointCount: number, customBarWidth?: number, isHorizontal = false): number {
     if (customBarWidth) {
         return customBarWidth;
     }
@@ -35,7 +44,7 @@ function getUngroupedBarWidth(chartBounds: ChartBounds, pointCount: number, cust
         return 0;
     }
 
-    const domainWidth = chartBounds.right - chartBounds.left;
+    const domainWidth = getCategoryAxisSize(chartBounds, isHorizontal);
     const denominator = pointCount - 1 <= 0 ? pointCount : pointCount - 1;
     return ((1 - BAR_INNER_PADDING) * domainWidth) / denominator;
 }
@@ -45,11 +54,12 @@ function getGroupedBarGeometry(
     pointCount: number,
     group: BarGroupLayoutConfig,
     pixelScale: number,
+    isHorizontal = false,
 ): Pick<BarInteractionGeometry, 'width'> & {centerOffset: number} {
     const groupCount = group.yKeys.length;
-    const boundSize = chartBounds.right - chartBounds.left;
+    const boundSize = getCategoryAxisSize(chartBounds, isHorizontal);
     const barWidth = scalePixels(group.barWidth, pixelScale);
-    const betweenGroupPadding = barWidth ? parseOffset(group.offsetAttribute ?? '', chartBounds, groupCount, barWidth, pointCount, false, pixelScale) : DEFAULT_BETWEEN_GROUP_PADDING;
+    const betweenGroupPadding = barWidth ? parseOffset(group.offsetAttribute ?? '', chartBounds, groupCount, barWidth, pointCount, isHorizontal, pixelScale) : DEFAULT_BETWEEN_GROUP_PADDING;
     const groupWidth = ((1 - betweenGroupPadding) * boundSize) / Math.max(1, pointCount);
     const width = barWidth ?? ((1 - BAR_INNER_PADDING) * groupWidth) / Math.max(1, groupCount);
     const gapWidth = (groupWidth - width * groupCount) / Math.max(1, groupCount - 1);
@@ -89,6 +99,50 @@ function getVictoryBarInteractionGeometry(
     };
 }
 
+/**
+ * Same as `getVictoryBarInteractionGeometry` for horizontal charts, where `point.x` is the end of the bar and `point.y` the
+ * center of its category. Returns the center of the bar along x and its top edge, so the tooltip sits right above the bar.
+ */
+function getVictoryHorizontalBarInteractionGeometry(
+    point: PointsArray[number],
+    chartBounds: ChartBounds,
+    pointCount: number,
+    baselineX: number,
+    seriesConfig?: BarSeriesLayoutConfig,
+    pixelScale = 1,
+): HorizontalBarInteractionGeometry | undefined {
+    if (typeof point.y !== 'number') {
+        return;
+    }
+
+    let centerY = point.y;
+    let thickness: number;
+    if (seriesConfig?.group) {
+        const groupedGeometry = getGroupedBarGeometry(chartBounds, pointCount, seriesConfig.group, pixelScale, true);
+        centerY += groupedGeometry.centerOffset;
+        thickness = groupedGeometry.width;
+    } else {
+        thickness = getUngroupedBarWidth(chartBounds, pointCount, scalePixels(seriesConfig?.barWidth, pixelScale), true);
+    }
+
+    return {
+        x: (baselineX + point.x) / 2,
+        y: centerY - thickness / 2,
+        width: Math.abs(point.x - baselineX),
+        height: thickness,
+    };
+}
+
+function isCursorInHorizontalBar(cursorX: number, cursorY: number, targetX: number, targetY: number, width: number, height: number): boolean {
+    'worklet';
+
+    if (height <= 0) {
+        return false;
+    }
+
+    return Math.abs(cursorX - targetX) <= width / 2 && cursorY >= targetY && cursorY <= targetY + height;
+}
+
 function isCursorInVerticalBar(cursorX: number, cursorY: number, targetX: number, targetY: number, width: number, yZero: number): boolean {
     'worklet';
 
@@ -104,5 +158,5 @@ function isCursorInVerticalBar(cursorX: number, cursorY: number, targetX: number
     return cursorX >= barLeft && cursorX <= barRight && cursorY >= barTop && cursorY <= barBottom;
 }
 
-export {getVictoryBarInteractionGeometry, isCursorInVerticalBar};
+export {getVictoryBarInteractionGeometry, getVictoryHorizontalBarInteractionGeometry, isCursorInHorizontalBar, isCursorInVerticalBar};
 export type {BarSeriesLayoutConfig};

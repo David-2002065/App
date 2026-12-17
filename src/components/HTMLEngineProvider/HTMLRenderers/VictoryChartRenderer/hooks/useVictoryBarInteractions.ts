@@ -7,8 +7,14 @@ import type {HitTestArgs, ResolveTargetIndexArgs} from '@components/Charts/hooks
 import {X_KEY} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/constants';
 import {useVictoryChartContext} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/context/VictoryChartContext';
 import type {CartesianChartData, PolarChartData, YKey} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/types';
+import getBarGroupChildren from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getBarGroupChildren';
 import getChartPointMetadataKey from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getChartPointMetadataKey';
-import {getVictoryBarInteractionGeometry, isCursorInVerticalBar} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getVictoryBarInteractionGeometry';
+import {
+    getVictoryBarInteractionGeometry,
+    getVictoryHorizontalBarInteractionGeometry,
+    isCursorInHorizontalBar,
+    isCursorInVerticalBar,
+} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getVictoryBarInteractionGeometry';
 import type {BarSeriesLayoutConfig} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getVictoryBarInteractionGeometry';
 import getVictoryBarTooltipData from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getVictoryBarTooltipData';
 import type {VictoryBarTooltipData} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getVictoryBarTooltipData';
@@ -46,7 +52,7 @@ function isCartesianChartData(row: CartesianChartData | PolarChartData): row is 
     return X_KEY in row;
 }
 
-function collectVerticalBarSeries(children: readonly TNode[]): BarSeriesConfig {
+function collectBarSeries(children: readonly TNode[], isHorizontal: boolean): BarSeriesConfig {
     const config: BarSeriesConfig = {};
 
     const visit = (node: TNode) => {
@@ -55,8 +61,8 @@ function collectVerticalBarSeries(children: readonly TNode[]): BarSeriesConfig {
             return;
         }
         const isHorizontalGroup = 'horizontal' in node.attributes && node.attributes.horizontal !== 'false';
-        if (node.tagName === 'victorygroup' && !isHorizontalGroup) {
-            const barChildren = node.children.filter((child) => child.tagName === 'victorybar');
+        if (node.tagName === 'victorygroup' && (isHorizontal || !isHorizontalGroup)) {
+            const barChildren = getBarGroupChildren(node);
             const groupYKeys = barChildren.map(getYKey);
             const firstBarChild = barChildren.at(0);
             const firstBarWidth = firstBarChild ? parseAttributeAsNumber(firstBarChild.attributes.barwidth) : undefined;
@@ -115,7 +121,7 @@ function buildInteractiveBars(rows: CartesianChartData[], yKeys: YKey[], barSeri
     return interactiveBars;
 }
 
-function getVisibleVerticalBarValues(rows: CartesianChartData[], yKeys: YKey[], barSeriesConfig: BarSeriesConfig) {
+function getVisibleBarValues(rows: CartesianChartData[], yKeys: YKey[], barSeriesConfig: BarSeriesConfig) {
     const values: number[] = [];
 
     for (const row of rows) {
@@ -131,11 +137,7 @@ function getVisibleVerticalBarValues(rows: CartesianChartData[], yKeys: YKey[], 
     return values;
 }
 
-function getActiveTooltipData(
-    activeBar: InteractiveBar | undefined,
-    visibleVerticalBarValues: number[],
-    numberFormat: LocaleContextProps['numberFormat'],
-): VictoryBarTooltipData | undefined {
+function getActiveTooltipData(activeBar: InteractiveBar | undefined, visibleBarValues: number[], numberFormat: LocaleContextProps['numberFormat']): VictoryBarTooltipData | undefined {
     if (!activeBar) {
         return undefined;
     }
@@ -144,7 +146,7 @@ function getActiveTooltipData(
         return {label: activeBar.label, amount: '', percentage: ''};
     }
 
-    return getVictoryBarTooltipData(activeBar, visibleVerticalBarValues, numberFormat);
+    return getVictoryBarTooltipData(activeBar, visibleBarValues, numberFormat);
 }
 
 function useVictoryBarInteractions() {
@@ -152,10 +154,12 @@ function useVictoryBarInteractions() {
     const {numberFormat} = useLocalize();
     const {getSearchKeyForQuery} = useSearchQueryActions();
     const rows = Object.values(data).filter(isCartesianChartData);
-    const barSeriesConfig = isHorizontal ? {} : collectVerticalBarSeries(tnode.children);
+    const isHorizontalChart = !!isHorizontal;
+    const barSeriesConfig = collectBarSeries(tnode.children, isHorizontalChart);
     const interactiveBars = buildInteractiveBars(rows, yKeys, barSeriesConfig, pointMetadata);
-    const visibleVerticalBarValues = getVisibleVerticalBarValues(rows, yKeys, barSeriesConfig);
+    const visibleBarValues = getVisibleBarValues(rows, yKeys, barSeriesConfig);
     const pointWidth = useSharedValue<number[]>([]);
+    const pointHeight = useSharedValue<number[]>([]);
     const hasSearchQuery = useSharedValue<number[]>([]);
     const chartBottom = useSharedValue(0);
     const yZero = useSharedValue(0);
@@ -164,6 +168,9 @@ function useVictoryBarInteractions() {
         'worklet';
 
         const width = pointWidth.get().at(args.targetIndex) ?? 0;
+        if (isHorizontalChart) {
+            return isCursorInHorizontalBar(args.cursorX, args.cursorY, args.targetX, args.targetY, width, pointHeight.get().at(args.targetIndex) ?? 0);
+        }
         return isCursorInVerticalBar(args.cursorX, args.cursorY, args.targetX, args.targetY, width, yZero.get());
     };
 
@@ -179,25 +186,29 @@ function useVictoryBarInteractions() {
         const xs = args.pointX;
         const ys = args.pointY;
         const widths = pointWidth.get();
+        const heights = pointHeight.get();
         const zero = yZero.get();
         let bestIndex = -1;
         let bestDistance = Infinity;
 
         for (let i = 0; i < xs.length; i++) {
             const width = widths.at(i) ?? 0;
-            if (width <= 0) {
+            const height = heights.at(i) ?? 0;
+            if (isHorizontalChart ? height <= 0 : width <= 0) {
                 continue;
             }
 
             const targetX = xs.at(i) ?? 0;
             const targetY = ys.at(i) ?? 0;
-            const isHit = isCursorInVerticalBar(args.cursorX, args.cursorY, targetX, targetY, width, zero);
+            const isHit = isHorizontalChart
+                ? isCursorInHorizontalBar(args.cursorX, args.cursorY, targetX, targetY, width, height)
+                : isCursorInVerticalBar(args.cursorX, args.cursorY, targetX, targetY, width, zero);
 
             if (!isHit) {
                 continue;
             }
 
-            const distance = Math.abs(args.cursorX - targetX);
+            const distance = isHorizontalChart ? Math.abs(args.cursorY - (targetY + height / 2)) : Math.abs(args.cursorX - targetX);
             if (distance < bestDistance) {
                 bestDistance = distance;
                 bestIndex = i;
@@ -235,31 +246,41 @@ function useVictoryBarInteractions() {
     );
 
     const activeBar = activeBarIndex >= 0 ? interactiveBars.at(activeBarIndex) : undefined;
-    const activeTooltipData = getActiveTooltipData(activeBar, visibleVerticalBarValues, numberFormat);
+    const activeTooltipData = getActiveTooltipData(activeBar, visibleBarValues, numberFormat);
 
     const syncBarPositions = (renderArgs: CartesianChartRenderArg<CartesianChartData, YKey>) => {
-        const {points, chartBounds, yScale} = renderArgs;
+        const {points, chartBounds, xScale, yScale} = renderArgs;
+        const baselineX = xScale(0);
         const xs: number[] = [];
         const ys: number[] = [];
         const widths: number[] = [];
+        const heights: number[] = [];
         const searchQueryFlags: number[] = [];
 
         for (const bar of interactiveBars) {
             const seriesPoints = points[bar.yKey];
             const point = seriesPoints?.find((candidate) => candidate.xValue === bar.xValue);
-            const geometry = point ? getVictoryBarInteractionGeometry(point, chartBounds, seriesPoints.length, barSeriesConfig[bar.yKey], pixelScale) : undefined;
+            const horizontalGeometry =
+                point && isHorizontalChart
+                    ? getVictoryHorizontalBarInteractionGeometry(point, chartBounds, seriesPoints.length, baselineX, barSeriesConfig[bar.yKey], pixelScale)
+                    : undefined;
+            const geometry =
+                point && !isHorizontalChart ? getVictoryBarInteractionGeometry(point, chartBounds, seriesPoints.length, barSeriesConfig[bar.yKey], pixelScale) : horizontalGeometry;
 
             xs.push(geometry?.x ?? 0);
             ys.push(geometry?.y ?? 0);
             widths.push(geometry?.width ?? 0);
+            heights.push(horizontalGeometry?.height ?? 0);
             searchQueryFlags.push(geometry && bar.searchQuery ? 1 : 0);
         }
 
         setPointPositions(xs, ys);
         pointWidth.set(widths);
+        pointHeight.set(heights);
         hasSearchQuery.set(searchQueryFlags);
         chartBottom.set(chartBounds.bottom);
-        yZero.set(Math.max(chartBounds.top, yScale(0)));
+        // Horizontal bars already pass their top edge as y, so the tooltip anchors there instead of at a value baseline.
+        yZero.set(isHorizontalChart ? chartBounds.bottom : Math.max(chartBounds.top, yScale(0)));
     };
 
     return {

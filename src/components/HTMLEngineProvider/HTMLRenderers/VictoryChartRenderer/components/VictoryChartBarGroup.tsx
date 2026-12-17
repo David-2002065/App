@@ -1,6 +1,7 @@
 import BAR_INNER_PADDING from '@components/Charts/barChartConstants';
 import VictoryTheme from '@components/Charts/VictoryTheme';
 import {useVictoryChartRenderArgs} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/context/VictoryChartRenderArgsContext';
+import getBarGroupChildren from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getBarGroupChildren';
 import getYKey from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/getYKey';
 import {parseAttributeAsNumber} from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/parseAttribute';
 import parseCornerRadius from '@components/HTMLEngineProvider/HTMLRenderers/VictoryChartRenderer/utils/parseCornerRadius';
@@ -20,7 +21,7 @@ type VictoryChartBarGroupProps = {
 
 function VictoryChartBarGroup({tnode, isHorizontal}: VictoryChartBarGroupProps) {
     const {points, chartBounds, pixelScale} = useVictoryChartRenderArgs();
-    const barChildren = tnode.children.filter((child) => child.tagName === 'victorybar').reverse();
+    const barChildren = getBarGroupChildren(tnode);
     const firstBarChild = barChildren.at(0);
 
     if (!firstBarChild) {
