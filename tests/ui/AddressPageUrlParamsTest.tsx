@@ -92,9 +92,11 @@ describe('AddressPage URL params', () => {
         // When the page mounts with the saved address already loaded
         renderPage({street: '1 Main St', city: 'San Francisco', state: 'CA', zip: '94105', country: CONST.COUNTRY.US});
 
-        // Then the URL state wins over the saved one
+        // Then the URL state wins over the saved one and, like a manual pick, the California city and zip are cleared
         expect(mockLastForm.props?.state).toBe('MO');
         expect(mockLastForm.props?.country).toBe(CONST.COUNTRY.US);
+        expect(mockLastForm.props?.city).toBe('');
+        expect(mockLastForm.props?.zip).toBe('');
     });
 
     it('switches a non-US saved address to US when ?state= is given', () => {
@@ -125,8 +127,10 @@ describe('AddressPage URL params', () => {
             />,
         );
 
-        // Then the late sync doesn't overwrite the URL state
+        // Then the late sync doesn't overwrite the URL state or bring back the California city and zip
         expect(mockLastForm.props?.state).toBe('MO');
+        expect(mockLastForm.props?.city).toBe('');
+        expect(mockLastForm.props?.zip).toBe('');
     });
 
     it('does not write the country code into the zip when ?country= matches the form country', () => {
@@ -151,5 +155,32 @@ describe('AddressPage URL params', () => {
 
         // Then the pick is shown
         expect(mockLastForm.props?.state).toBe('TX');
+    });
+
+    it('clears the saved state, city and zip when ?country= changes the country', () => {
+        // Given a saved French address and a deep link with country=US
+        mockRouteParams.country = CONST.COUNTRY.US;
+
+        // When the page mounts
+        renderPage({street: '1 Main Street', city: 'Paris', state: 'IDF', zip: '75001', country: 'FR'});
+
+        // Then the form is US and none of the French values are kept, like a manual country pick
+        expect(mockLastForm.props?.country).toBe(CONST.COUNTRY.US);
+        expect(mockLastForm.props?.state).toBe('');
+        expect(mockLastForm.props?.city).toBe('');
+        expect(mockLastForm.props?.zip).toBe('');
+    });
+
+    it('keeps the saved address when ?country= matches the saved country', () => {
+        // Given a saved California address and a deep link with country=US
+        mockRouteParams.country = CONST.COUNTRY.US;
+
+        // When the page mounts
+        renderPage({street: '1 Main St', city: 'San Francisco', state: 'CA', zip: '94105', country: CONST.COUNTRY.US});
+
+        // Then nothing changes because the country is the same
+        expect(mockLastForm.props?.state).toBe('CA');
+        expect(mockLastForm.props?.city).toBe('San Francisco');
+        expect(mockLastForm.props?.zip).toBe('94105');
     });
 });

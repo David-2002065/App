@@ -43,6 +43,19 @@ type AddressPageProps = ForwardedFSClassProps & {
     defaultCountry?: Country;
 } & BackToParams;
 
+type AddressFields = Pick<Address, 'country' | 'state' | 'city' | 'zip'>;
+
+// Applies the URL params the same way a manual pick does: a new country clears state, city and zip, a new state clears city and zip.
+function applyUrlParamsToAddress(saved: AddressFields, urlCountry: Country | undefined, urlState: string | undefined): AddressFields {
+    if (urlCountry && urlCountry !== saved.country) {
+        return {country: urlCountry, state: urlState ?? '', city: '', zip: ''};
+    }
+    if (urlState && urlState !== saved.state) {
+        return {...saved, state: urlState, city: '', zip: ''};
+    }
+    return saved;
+}
+
 function AddressPage({title, address, updateAddress, isLoadingApp = true, backTo, defaultCountry, shouldRequireZip, forwardedFSClass}: AddressPageProps) {
     const styles = useThemeStyles();
     const {translate} = useLocalize();
@@ -56,19 +69,21 @@ function AddressPage({title, address, updateAddress, isLoadingApp = true, backTo
     // The selectors strip these params after mount, so keep them here. A valid ?state= is always a US state.
     const [urlCountry, setUrlCountry] = useState(countryFromUrl ?? (stateFromUrl ? CONST.COUNTRY.US : undefined));
     const [urlState, setUrlState] = useState(urlCountry === CONST.COUNTRY.US ? stateFromUrl : undefined);
-    const [currentCountry, setCurrentCountry] = useState(urlCountry ?? address?.country ?? defaultCountry);
-    const [state, setState] = useState(urlState ?? address?.state);
-    const [city, setCity] = useState(address?.city);
-    const [zipcode, setZipcode] = useState(address?.zip);
+    const initialAddress = applyUrlParamsToAddress({country: address?.country ?? defaultCountry, state: address?.state, city: address?.city, zip: address?.zip}, urlCountry, urlState);
+    const [currentCountry, setCurrentCountry] = useState(initialAddress.country);
+    const [state, setState] = useState(initialAddress.state);
+    const [city, setCity] = useState(initialAddress.city);
+    const [zipcode, setZipcode] = useState(initialAddress.zip);
 
     useEffect(() => {
         if (!address) {
             return;
         }
-        setState(urlState ?? address.state);
-        setCurrentCountry(urlCountry ?? address.country);
-        setCity(address.city);
-        setZipcode(address.zip);
+        const syncedAddress = applyUrlParamsToAddress(address, urlCountry, urlState);
+        setState(syncedAddress.state);
+        setCurrentCountry(syncedAddress.country);
+        setCity(syncedAddress.city);
+        setZipcode(syncedAddress.zip);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [address?.state, address?.country, address?.city, address?.zip]);
 
